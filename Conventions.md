@@ -85,7 +85,7 @@ Everything below that isn't in that table — folder-equals-namespace, `sealed` 
 ## Errors, logging & docs
 
 - **Best-effort external ops swallow and degrade** — link launch, update check, cover-art fallback. "No result found" returns `null`, it never throws; only a genuine network/HTTP failure throws a domain exception.
-- **Logging lives in `KHost.Mobile.Infrastructure` and `KHost.Mobile.UI`**, never in `KHost.Mobile.Clients` (which stays pure BCL — see [External services](Clients-Library)) and never in `KHost.Mobile.Abstractions` (no package references at all). Inject `ILogger<T>` via the constructor. On the JSON stores and caches it's an **optional, defaulted** parameter with a `NullLogger<T>.Instance` fallback, so the integration tests can `new` them without a logging stack:
+- **Logging lives in `KHost.Mobile.Infrastructure` and `KHost.Mobile.UI`**; `KHost.Mobile.Clients` currently has none (see [External services](Clients-Library)), and `KHost.Mobile.Abstractions` takes no package reference at all. Inject `ILogger<T>` via the constructor. On the JSON stores and caches it's an **optional, defaulted** parameter with a `NullLogger<T>.Instance` fallback, so the integration tests can `new` them without a logging stack:
 
   ```csharp
   // KHost.Mobile.Infrastructure/Services/AlbumArtCache.cs

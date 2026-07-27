@@ -4,7 +4,7 @@
 
 ## The library's contract
 
-- **`net10.0`, zero package references, no MAUI, no `Microsoft.Extensions.Logging`.** Pure BCL (`System.Net.Http`, `System.Text.Json`, `System.Text.RegularExpressions`).
+- **`net10.0`, zero package references, no MAUI.** Pure BCL (`System.Net.Http`, `System.Text.Json`, `System.Text.RegularExpressions`).
 - A platform MAUI head can reference a plain `net10.0` library, but not the reverse. Keeping the boundary one-directional is why `HttpClient` is *injected* into every client type rather than `new`'d — base address, default headers, and logging are all configured at the DI registration site in `KHost.Mobile.UI/MauiProgram.cs`, not inside the library.
 - See [Architecture](Architecture) for how this library sits in the overall layering, and [Conventions](Conventions) for the house style these patterns are drawn from (`AGENTS.md` → "Pattern: client backend").
 
@@ -182,12 +182,12 @@ catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
 - `ConfigureAwait(false)` is used on every await in this library (it's non-UI, background code) — the one documented exception to that rule is the UI-thread JSON *stores* in `KHost.Mobile`, which is a different project.
 - Two clients weaken this contract further, both documented above: `DeezerSpellingSuggestionLookup` never throws at all (a hint degrading to "no suggestion"), and `GitHubReleaseClient` never throws either (an update check degrading to "nothing new").
 
-## Logging: none in this library, by design
+## Logging: none in this library
 
-`KHost.Mobile.Clients` never references `Microsoft.Extensions.Logging` — no `ILogger<T>`, no log calls anywhere in the folders above. Logging happens in Infrastructure and the UI head:
+`KHost.Mobile.Clients` currently has no logging — no `ILogger<T>`, no log calls. Logging happens in Infrastructure and the UI head:
 
 - `KHost.Mobile.Infrastructure/Diagnostics/LoggingHttpMessageHandler.cs` is a `DelegatingHandler` chained onto every typed client in `MauiProgram.cs` (`.AddHttpMessageHandler<LoggingHttpMessageHandler>()`). It logs method/URL at `Information` on the way out, status/elapsed time at `Information` on the way back, and (only when `Debug` is enabled, and only for a textual content type — never an image download) a truncated response body at `Debug` (capped at 4000 chars via `MaxBodyChars`, buffered up to `MaxBufferBytes` = 1 MiB before it's skipped).
-- This is the one logging seam because it captures what the **native platform HTTP stack** actually sent/received on-device (Android `HttpClientHandler` → OkHttp), which a desktop reproduction of the library's own logging could miss. Keeping logging out of the library also keeps it free of a `Microsoft.Extensions.*` package reference.
+- This is the one logging seam because it captures what the **native platform HTTP stack** actually sent/received on-device (Android `HttpClientHandler` → OkHttp), which a desktop reproduction of the library's own logging could miss.
 - Providers/filters are `#if DEBUG`-gated in `MauiProgram.cs` — Debug build routes to logcat via `AndroidLogcatLoggerProvider`; Release stays quiet.
 
 ## Adding a new client
