@@ -67,7 +67,7 @@ Every toggle and dial in **Settings** (⋮ menu → Settings), grouped into the 
 | Enable Update Notifications | On | Show a banner at startup when a newer release is out. |
 | Enable Haptic Feedback | On | A short buzz confirms a press-and-hold. |
 | Enable 24-hour Time | Off | Show 21:30 rather than 9:30 PM. |
-| Undo window | 5 seconds | How long Undo stays after you remove something. Options: 5 seconds, 10 seconds, 30 seconds. |
+| Undo window | 5 seconds | How long Undo stays after you remove a song, a venue, or a performance from the history. Options: 5 seconds, 10 seconds, 30 seconds. |
 | Launch Tab | Smart | "Smart" opens Tonight only when a set is waiting. Options: Smart, My Songs, Tonight. |
 | Music catalogue region | United States | Which country's catalogue auto-fill searches. Affects new lookups only. Options: United States, United Kingdom, Canada, Australia, Ireland, New Zealand, Germany, France, Spain, Italy, Netherlands, Sweden, Mexico, Brazil, Japan. |
 | Import lookup speed | Normal | Faster finishes sooner, but risks the provider refusing requests. Options: Gentle, Normal, Fast. See [Import & export](Import-and-Export). |

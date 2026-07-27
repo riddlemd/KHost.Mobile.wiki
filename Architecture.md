@@ -1,6 +1,6 @@
 # Architecture
 
-How KHost Cue is put together: the MAUI Blazor Hybrid shell, the two-project boundary, the service inventory, and app lifecycle/session state. This page is developer-facing — for build/test commands see [Building & testing](Building-and-Testing), for coding conventions see [Conventions](Conventions).
+How KHost Cue is put together: the MAUI Blazor Hybrid shell, the seven-project layering, the service inventory, and app lifecycle/session state. This page is developer-facing — for build/test commands see [Building & testing](Building-and-Testing), for coding conventions see [Conventions](Conventions).
 
 ## What a MAUI Blazor Hybrid app is here
 
@@ -19,8 +19,8 @@ Five shipping projects plus two test projects, layered so that **only `KHost.Mob
 | Project | References | Role |
 |---|---|---|
 | `KHost.Mobile.Abstractions` | **nothing** | Every contract, model, DTO and exception, and nothing that implements one: the store and platform interfaces (`Services/`), the entities (`Models/`), and the client capability contracts (`Clients/Metadata/`, `CoverArt/`, `Lyrics/`, `Updates/`, plus the Spotify/YouTubeMusic import interfaces and DTOs). Zero packages. |
-| `KHost.Mobile.Common` | **nothing** | Generic, domain-free helpers — currently just the `JsonDocument` extensions (`Json/`). Nothing here may know what a track, a singer, a venue, or a particular backend is; two things have failed that test and left — the matching algorithms (track-shaped) and `VersionTag` (GitHub-tag-shaped). |
-| `KHost.Mobile.Infrastructure` | Abstractions | Every MAUI-free implementation, foldered by kind: `Services/` (injected, stateful — the JSON stores, `AppSession`, `AlbumArtCache`, `VenueLocator`), `Logic/` (static, stateless — `RatingScore`, `SurprisePicker`, `AtomicFile`, `TimeFormat`, `AppVersion`), `Serialization/`, `Search/`, `Models/`, `Diagnostics/`. |
+| `KHost.Mobile.Common` | **nothing** | Generic, domain-free helpers — currently just `JsonElementExtensions` (`Json/`), the null-safe `JsonElement` navigation every client parser reads responses through. The bar is that nothing here may know what a track, a singer, a venue, or a particular backend is. Two things have failed that test and left: the matching algorithms (track-shaped → `KHost.Mobile.Clients/Matching/`) and `VersionTag` (GitHub-tag-shaped → `KHost.Mobile.Clients/GitHub/`). Pure BCL, no project references, no packages — and a public API rather than `InternalsVisibleTo`, since a helper general enough to live here is general enough for any project to call. |
+| `KHost.Mobile.Infrastructure` | Abstractions | Every MAUI-free implementation, foldered by kind: `Services/` (injected, stateful — the JSON stores, `AppSession`, `AlbumArtCache`, `VenueLocator`), `Logic/` (static, stateless — `RatingScore`, `SurprisePicker`, `AtomicFile`, `SingerDataFiles`, `SingerProfileCodec`, `TimeFormat`, `AppVersion`), `Serialization/`, `Search/`, `Models/`, `Diagnostics/`. |
 | `KHost.Mobile.Clients` | Abstractions, Common | The vendor backends only — `Apple/` (iTunes metadata), `Deezer/` (cover-art + spelling fallback), `LrcLib/` (lyrics), `GitHub/` (Releases update check), `Spotify/` and `YouTubeMusic/` (playlist import), plus the internal `Matching/` helpers they share. **Zero package references, MAUI-free, pure BCL.** |
 | `KHost.Mobile.UI` | all of the above | The MAUI Blazor Hybrid head: Razor components (`Components/`), the `Maui*` platform adapters, `MauiProgram`. The only project with the MAUI workload. |
 | `KHost.Mobile.UnitTests` / `.IntegrationTests` | all except UI | Plain `net10.0`, so they reference projects directly rather than linking source files. |
@@ -61,7 +61,7 @@ Every row below is registered in `KHost.Mobile.UI/MauiProgram.cs`. All local sto
 | Interface | Implementation | Lifetime | Job |
 |---|---|---|---|
 | `IAppDataDirectory` | `MauiAppDataDirectory` | Singleton | Resolves the private data folder path; abstracted so stores stay unit-testable off-device. |
-| `ISongListStore` | `JsonFileSongListStore` | Singleton | The wishlist (`SongListItem`s), namespaced per singer (`song-list-{id}.json`). |
+| `ISongListStore` | `JsonFileSongListStore` | Singleton | The wishlist (`SongListItem`s), namespaced per singer (`song-list-{id}.json`). **Deliberately registered twice** — as itself and as `ISongListStore`, resolving to the same instance — so the profile export/import path and every interface consumer share one cache. Not a redundant registration; collapsing it splits the cache. |
 | `ITonightStore` | `JsonFileTonightStore` | Singleton | The on-deck set list (`TonightEntry`s), namespaced per singer (`tonight-{id}.json`). |
 | `IVenueStore` | `JsonFileVenueStore` | Singleton | Saved venues (shared across singers). |
 | `ISingerStore` | `JsonFileSingerStore` | Singleton | The device's singer roster; seeds the default singer and migrates legacy single-user files. |
@@ -132,8 +132,8 @@ flowchart TB
     end
 
     subgraph Disk["Device storage"]
-        JSON["FileSystem.AppDataDirectory/Data/*.json<br/>song-list-{id}.json, tonight-{id}.json, venues.json,<br/>singers.json, lyrics-cache.json, settings"]
-        ArtCache["Data/album-art/*"]
+        JSON["FileSystem.AppDataDirectory/*.json<br/>song-list-{id}.json, tonight-{id}.json, venues.json,<br/>singers.json, lyrics-cache.json<br/>(settings live in MAUI Preferences, not a JSON file)"]
+        ArtCache["album-art/*"]
     end
 
     Net(("Third-party APIs<br/>(keyless, best-effort)"))

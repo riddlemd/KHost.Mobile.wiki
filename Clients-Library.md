@@ -10,7 +10,7 @@
 
 ## The per-feature pattern
 
-**Contracts and backends live in different projects.** The vendor-neutral interfaces, result types and exceptions are in `KHost.Mobile.Abstractions/Clients/` (`Metadata/`, `CoverArt/`, `Lyrics/`, `Updates/`); this library holds only the implementations, one folder per vendor (`Apple/`, `Deezer/`, `LrcLib/`, `GitHub/`, `Spotify/`, `YouTubeMusic/`) plus the internal `Matching/` helpers they share. The `JsonDocument` extensions moved to `KHost.Mobile.Common/Json/`. A new backend is a new folder here — never a change to Abstractions. Every feature follows the same four-piece shape:
+**Contracts and backends live in different projects.** The vendor-neutral interfaces, result types and exceptions are in `KHost.Mobile.Abstractions/Clients/` (`Metadata/`, `CoverArt/`, `Lyrics/`, `Updates/`); this library holds only the implementations, one folder per vendor (`Apple/`, `Deezer/`, `LrcLib/`, `GitHub/`, `Spotify/`, `YouTubeMusic/`) plus the internal `Matching/` helpers they share. The `JsonElement` extensions moved to `KHost.Mobile.Common/Json/`. A new backend is a new folder here — never a change to Abstractions. Every feature follows the same four-piece shape:
 
 | Piece | Role |
 |---|---|
@@ -26,7 +26,7 @@ Registered as a typed client in `MauiProgram.cs`: `builder.Services.AddHttpClien
 | Feature | Interface | Implementation | Upstream endpoint | Auth | Returns | Exception |
 |---|---|---|---|---|---|---|
 | Metadata auto-fill | `ITrackMetadataLookup` | `Apple/ITunesTrackMetadataLookup.cs` | `itunes.apple.com/search` | Keyless, rate-limited (~20 req/min) | `TrackLookupResult` (a `TrackMetadata` match, a `TrackSuggestion`, or neither) | `MetadataLookupException` |
-| Cover-art fallback | `ICoverArtLookup` | `Deezer/DeezerCoverArtLookup.cs` | `api.deezer.com/search` | Keyless, ~50 req/5s per IP | `string?` (an absolute cover URL, or null) | `DeezerCoverArtException` |
+| Cover-art fallback | `ICoverArtLookup` | `Deezer/DeezerCoverArtLookup.cs` | `api.deezer.com/search` | Keyless, ~50 req/5s per IP | `string?` (an absolute cover URL, or null) | `CoverArtLookupException` |
 | Spelling-suggestion fallback | `ISpellingSuggestionLookup` | `Deezer/DeezerSpellingSuggestionLookup.cs` | `api.deezer.com/search` | Keyless, ~50 req/5s per IP | `TrackSuggestion?` | *(never throws — see below)* |
 | Lyrics | `ILyricsLookup` | `LrcLib/LrcLibLyricsClient.cs` | `lrclib.net/api/search` | Keyless | `LyricsResult?` | `LyricsLookupException` |
 | Spotify playlist import | `ISpotifyImportService` | `Spotify/SpotifyImportService.cs` | `open.spotify.com/embed/playlist/{id}` | Keyless (public embed page) | `SpotifyPlaylistImport` | `SpotifyImportException` |
@@ -61,7 +61,7 @@ https://api.deezer.com/search?q=artist:"{artist}" track:"{title}"&limit=10
 - `DeezerCoverArtParser` requires both `title` and `artist.name` to match. Artist matching goes through `DeezerArtistMatcher` (see below), not plain equality — it accepts real-world variants like `"White Stripes"` vs `"The White Stripes"`.
 - Deezer signals quota/other faults as a **200 response with an `"error"` object**, not an HTTP status — the parser checks for that key first and treats it as "no cover", same as a genuine miss.
 - Picks the first available field from `cover_big` → `cover_xl` → `cover_medium` → `cover_small` → `cover` (500×500 is "sharp enough without bloating the cached image").
-- HTTP 429 → `DeezerCoverArtException("Deezer cover-art lookups are rate-limited right now.")`.
+- HTTP 429 → `CoverArtLookupException("Deezer cover-art lookups are rate-limited right now.")`.
 
 ### `DeezerArtistMatcher` (internal, shared by cover-art and spelling parsing)
 

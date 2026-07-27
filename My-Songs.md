@@ -1,6 +1,6 @@
 # My Songs
 
-My Songs is your personal wishlist of songs you'd like to sing — nothing here comes from a shared server, it's just what you've added on this device. It's the first tab in the bottom bar (📓 My Songs), next to 🎤 Tonight.
+My Songs is your personal wishlist of songs you'd like to sing — nothing here comes from a shared server, it's just what you've added on this device. It's the 📓 My Songs tab in the bottom bar, next to 🎤 Tonight.
 
 ## The list
 

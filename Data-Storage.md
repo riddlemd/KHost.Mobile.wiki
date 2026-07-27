@@ -80,7 +80,7 @@ Everything below lives under the app's private data directory (see [On-device pa
 
 Settings are **not** in this table — they use MAUI `Preferences`, a separate mechanism (see [Settings storage](#settings-storage)).
 
-Import/Export (`Components/Pages/ImportExport.razor`, `Services/SingerProfileCodec.cs`) writes/reads JSON too, but to a **user-chosen location** via the OS share/save picker, not into `AppDataDirectory`:
+Import/Export (`KHost.Mobile.UI/Components/Pages/ImportExport.razor`, `KHost.Mobile.Infrastructure/Logic/SingerProfileCodec.cs`) writes/reads JSON too, but to a **user-chosen location** via the OS share/save picker, not into `AppDataDirectory`:
 
 | Export / import | Shape | Codec method | Serializer context |
 |---|---|---|---|
@@ -167,7 +167,7 @@ Every persisted type goes through a `System.Text.Json` **source-generation** con
 
 - Add `[JsonSerializable(typeof(List<Foo>))]` to the owning context (a new one, or an existing one if the type is naturally grouped — e.g. `SongListJsonContext` also declares `Performance` because it's nested inside `SongListItem`).
 - If the type is only ever serialized as a bare element inside another serialized type (like `Performance` inside `SongListItem`), the generator still needs its own `[JsonSerializable(typeof(Performance))]` line if anything serializes/deserializes it standalone (`SongListJsonContext` does, for exactly this reason).
-- Existing contexts, one per feature: `SongListJsonContext`, `TonightJsonContext`, `SingerJsonContext`, `VenueJsonContext`, `LyricsCacheJsonContext`, `ProfileJsonContext` (all in `KHost.Mobile.UI/Services/`).
+- Existing contexts, one per feature: `SongListJsonContext`, `TonightJsonContext`, `SingerJsonContext`, `VenueJsonContext`, `LyricsCacheJsonContext`, `ProfileJsonContext` (all in `KHost.Mobile.Infrastructure/Serialization/`).
 
 ## Settings storage
 
@@ -236,7 +236,7 @@ public sealed class TempAppDataDirectory : IAppDataDirectory, IDisposable
 - `SingerProfileImportTests.cs` — the profile import/export round-trip (`SingerProfileCodec`).
 - `AtomicWriteTests.cs` — `AtomicFile`'s crash-safety contract directly.
 
-The integration test project targets plain `net10.0` (no MAUI workload needed) and pulls in the MAUI-free source it covers (models, stores) via linked `<Compile>` items, since a `net10.0` project can't reference the MAUI head. See [Building & testing](Building-and-Testing) for the run commands and the unit-vs-integration split.
+The integration test project targets plain `net10.0` (no MAUI workload needed) and pulls in the MAUI-free source it covers (models, stores) via ordinary project references to `KHost.Mobile.Abstractions`, `.Common`, `.Infrastructure` and `.Clients` — none of which touch the MAUI workload. See [Building & testing](Building-and-Testing) for the run commands and the unit-vs-integration split.
 
 ## See also
 

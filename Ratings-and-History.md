@@ -49,7 +49,7 @@ Open a song's full history from its detail sheet: tap the date under **Last** (o
 
 Each past performance is its own row, newest first, with:
 - **Editing** — tap a star to change that performance's rating, or type directly in its note field. Both save immediately.
-- **Removing** — swipe a row left to remove it. It disappears right away and a snackbar offers **Undo** for a few seconds; undoing restores the exact entry, rating, note and venue tag included.
+- **Removing** — swipe a row left to remove it. It disappears right away and a snackbar offers **Undo** for a few seconds (the **Undo window** setting decides how long); undoing restores the exact entry, rating, note and venue tag included.
 - **Changing the date** — press and hold a row's date to open the device's own date/time picker, then **Save** or **Cancel**.
 - Since no screen-reader gesture maps to a swipe or a long press, the sheet spells both out in an on-screen hint: *"Swipe a row left to remove it · press and hold a date to change it."*
 

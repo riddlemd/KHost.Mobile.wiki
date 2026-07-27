@@ -19,7 +19,7 @@ A roll opens a sheet labelled **"Your pick"**, showing the song as a card (title
 |---|---|
 | **Add to Tonight** | Queues the pick into tonight's set. Only shown if the Tonight tab is turned on. |
 | **Open song** | Opens the pick's own detail sheet (tapping the card does the same thing). |
-| **🎲 Reroll** | Draws again without closing the sheet. It's guaranteed not to hand you back the exact same song twice in a row (as long as there are at least 2 songs to choose from). |
+| **🎲 Reroll** | Draws again without closing the sheet. If the draw lands on the same song you just got, it rolls one more time — so a repeat is unlikely, though with a small or heavily-weighted pool it can still happen. |
 | **Options** | Opens the same rules sheet as a press-and-hold on the 🎲. |
 | ✕ / outside the sheet / swipe down | Closes it. |
 

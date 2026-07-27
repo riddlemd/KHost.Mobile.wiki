@@ -24,7 +24,7 @@ Everything below that isn't in that table — folder-equals-namespace, `sealed` 
 
 ## Language & style
 
-- **File-scoped namespaces; folder = namespace.** `KHost.Mobile.Infrastructure/Services/JsonFileSingerStore.cs` → `namespace KHost.Mobile.Services;`.
+- **File-scoped namespaces; folder = namespace.** `KHost.Mobile.Infrastructure/Services/JsonFileSingerStore.cs` → `namespace KHost.Mobile.Infrastructure.Services;`.
 - **`sealed` on every concrete type** — classes, records, exceptions. Nothing in this codebase is designed for inheritance.
 - **`sealed record` (positional) for DTOs/value types; mutable `class` for JSON-persisted, editable entities — and say why in a comment.** Compare:
 
@@ -47,12 +47,13 @@ Everything below that isn't in that table — folder-equals-namespace, `sealed` 
 - **Primary constructors for DI and exceptions; use the parameter by name, don't copy it to a field.**
 
   ```csharp
-  // KHost.Mobile.Infrastructure/Services/JsonFileSingerStore.cs
-  public sealed class JsonFileSingerStore(IAppDataDirectory paths, ILogger<JsonFileSingerStore>? logger = null) : ISingerStore
+  // KHost.Mobile.Infrastructure/Services/AlbumArtCache.cs
+  public sealed class AlbumArtCache(IAppDataDirectory paths, IHttpClientFactory httpFactory, ILogger<AlbumArtCache>? logger = null) : IAlbumArtCache
   {
-      private readonly string _filePath = Path.Combine(paths.AppDataDirectory, "singers.json");
-      // `paths` is used directly above and nowhere else — no `_paths` field.
+      private readonly string _dir = Path.Combine(paths.AppDataDirectory, "album-art");
   ```
+
+  (A store that must pass its logger up to the `JsonFileStore<T>` base uses a regular constructor instead — a primary constructor can't feed a `base(...)` call and stay a bare parameter. `JsonFileSingerStore` is the example.)
 
 - **Modern C#**: collection expressions (`[]`), target-typed `new()`, switch expressions, pattern matching, expression-bodied members for genuine one-liners only.
 - **`var`** when the type is obvious from the right-hand side (`var query = string.IsNullOrWhiteSpace(...) ? ... : ...;`), not when it obscures the type.
@@ -62,7 +63,7 @@ Everything below that isn't in that table — folder-equals-namespace, `sealed` 
 
 - Every `Task`-returning method gets the **`Async` suffix**.
 - Library/network methods take a trailing `CancellationToken cancellationToken = default` and thread it through **every** await — see `LrcLibLyricsClient.FetchAsync` below.
-- **`ConfigureAwait(false)`** in `KHost.Mobile.Clients` and other non-UI/background code. **Deliberate exception:** the UI-thread JSON stores (`JsonFile*Store` in `KHost.Mobile.UI/Services/`) omit it — they rely on the Blazor sync context.
+- **`ConfigureAwait(false)`** in `KHost.Mobile.Clients` and other non-UI/background code. **Deliberate exception:** the UI-thread JSON stores (`JsonFile*Store` in `KHost.Mobile.Infrastructure/Services/`) omit it — they rely on the Blazor sync context.
 - Network calls use the filter idiom, cancel-check first, then rethrow a domain exception:
 
   ```csharp
@@ -84,12 +85,16 @@ Everything below that isn't in that table — folder-equals-namespace, `sealed` 
 ## Errors, logging & docs
 
 - **Best-effort external ops swallow and degrade** — link launch, update check, cover-art fallback. "No result found" returns `null`, it never throws; only a genuine network/HTTP failure throws a domain exception.
-- **Logging lives only in the MAUI head** (`KHost.Mobile`), never in `KHost.Mobile.Clients` (which stays pure BCL — see [External services](Clients-Library)). Inject `ILogger<T>` via the primary constructor. On the JSON stores it's an **optional, defaulted** parameter with a `NullLogger<T>.Instance` fallback, so the integration tests can `new` the store without a logging stack:
+- **Logging lives in `KHost.Mobile.Infrastructure` and `KHost.Mobile.UI`**, never in `KHost.Mobile.Clients` (which stays pure BCL — see [External services](Clients-Library)) and never in `KHost.Mobile.Abstractions` (no package references at all). Inject `ILogger<T>` via the constructor. On the JSON stores and caches it's an **optional, defaulted** parameter with a `NullLogger<T>.Instance` fallback, so the integration tests can `new` them without a logging stack:
 
   ```csharp
-  public sealed class JsonFileSingerStore(IAppDataDirectory paths, ILogger<JsonFileSingerStore>? logger = null) : ISingerStore
-  {
-      private readonly ILogger _log = logger ?? NullLogger<JsonFileSingerStore>.Instance;
+  // KHost.Mobile.Infrastructure/Services/AlbumArtCache.cs
+  private readonly ILogger _log = logger ?? NullLogger<AlbumArtCache>.Instance;
+
+  // A JsonFileStore<T> subclass resolves the fallback in its base(...) call instead;
+  // the base exposes it as the `Log` property.
+  public JsonFileSingerStore(IAppDataDirectory paths, ILogger<JsonFileSingerStore>? logger = null)
+      : base(logger ?? NullLogger<JsonFileSingerStore>.Instance)
   ```
 
 - **Structured messages, named placeholders — never string interpolation:**
@@ -100,7 +105,7 @@ Everything below that isn't in that table — folder-equals-namespace, `sealed` 
   ```
 
 - **Levels**: `Debug` for routine flow (store load/save, a lookup's start/outcome), `Information` for notable one-offs (an import count, every outbound HTTP request/response), `Warning` for a swallowed/degraded failure (corrupt file, failed cover download, a lookup that will retry).
-- **`LoggingHttpMessageHandler`** (`KHost.Mobile.UI/Diagnostics/`) is chained onto every typed `HttpClient` in `MauiProgram` — the one seam that captures what the native platform HTTP stack actually sent/received on-device:
+- **`LoggingHttpMessageHandler`** (`KHost.Mobile.Infrastructure/Diagnostics/`) is chained onto every typed `HttpClient` in `MauiProgram` — the one seam that captures what the native platform HTTP stack actually sent/received on-device:
 
   ```csharp
   builder.Services.AddHttpClient<ILyricsLookup, LrcLibLyricsClient>(http => { ... })

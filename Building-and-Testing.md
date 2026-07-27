@@ -20,7 +20,7 @@ dotnet build KHost.Mobile.UI/KHost.Mobile.UI.csproj -f net10.0-android -t:Instal
 
 Then export `ANDROID_HOME` and `JAVA_HOME` at those paths, or every build needs the `-p:AndroidSdkDirectory=… -p:JavaSdkDirectory=…` flags. (Warnings on that command's *first* run come from the evaluation pass before the SDK exists — they clear once install finishes.)
 
-**Restore evaluates every declared `TargetFramework`, not just the one you build with `-f`.** `KHost.Mobile.csproj` conditionally declares `net10.0-android` always, `net10.0-ios` on any non-Linux host, `net10.0-windows10.0.19041.0` on Windows, and `net10.0-maccatalyst` on macOS. A single-head build fails until *all* the heads the current OS declares have workloads installed. Run this once per machine instead of chasing individual missing-workload errors:
+**Restore evaluates every declared `TargetFramework`, not just the one you build with `-f`.** `KHost.Mobile.UI/KHost.Mobile.UI.csproj` conditionally declares `net10.0-android` always, `net10.0-ios` on any non-Linux host, `net10.0-windows10.0.19041.0` on Windows, and `net10.0-maccatalyst` on macOS. A single-head build fails until *all* the heads the current OS declares have workloads installed. Run this once per machine instead of chasing individual missing-workload errors:
 
 ```bash
 dotnet workload restore KHost.Mobile.UI/KHost.Mobile.UI.csproj
@@ -137,7 +137,7 @@ Backups are the only safety net against a redeploy that reinstalls, so the newes
 
 ## `<MauiVersion>` is pinned — don't "clean it up"
 
-`KHost.Mobile.csproj` pins `<MauiVersion>10.0.80</MauiVersion>`, overriding the workload's default (`10.0.20`) on purpose. `10.0.20` crashes immediately on launch on Android 16 / API 36 — a .NET 10 MAUI root-fragment regression: *"No view found for id … for fragment NavigationRootManager_ElementBasedFragment"* (dotnet/maui #35418 / #31581). If this launch crash reappears after a workload update, bump `MauiVersion` to the latest **serviced `10.0.x`** on NuGet (same feature band, newer patch) and confirm the fix with `adb logcat` for the "No view found" FATAL.
+`KHost.Mobile.UI/KHost.Mobile.UI.csproj` pins `<MauiVersion>10.0.80</MauiVersion>`, overriding the workload's default (`10.0.20`) on purpose. `10.0.20` crashes immediately on launch on Android 16 / API 36 — a .NET 10 MAUI root-fragment regression: *"No view found for id … for fragment NavigationRootManager_ElementBasedFragment"* (dotnet/maui #35418 / #31581). If this launch crash reappears after a workload update, bump `MauiVersion` to the latest **serviced `10.0.x`** on NuGet (same feature band, newer patch) and confirm the fix with `adb logcat` for the "No view found" FATAL.
 
 ## Testing
 
