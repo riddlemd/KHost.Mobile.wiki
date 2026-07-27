@@ -4,79 +4,60 @@ KHost Cue is local/offline-only: every list, cache, and setting lives in the app
 
 ## The local-store pattern
 
-Every JSON-backed store follows the same shape (`AGENTS.md` → "Pattern: local store"):
+Every JSON-backed store derives from **`JsonFileStore<TItem, TCache>`** (`KHost.Mobile.Infrastructure/Services/JsonFileStore.cs`), which owns the machinery each store used to hand-roll:
 
-- `IFoo` interface (UI depends on this only) + `JsonFileFoo` implementation, registered **singleton** in `MauiProgram.cs` — the in-memory cache and `Changed` event must be shared app-wide.
-- A `private readonly SemaphoreSlim _gate = new(1, 1)` serializes every public method: `await _gate.WaitAsync(); try { … } finally { _gate.Release(); }`.
-- A nullable in-memory field (`List<T>?`/`Dictionary<...>?`) is the source of truth once loaded. Private `LoadAsync`/`SaveAsync` **assume the caller already holds the gate** — they're never called outside a `WaitAsync`/`Release` pair.
-- `Changed?.Invoke(this, EventArgs.Empty)` fires **after** `_gate.Release()`, and **only when something actually changed** (most mutators track a `changed` bool and skip the event on a no-op, e.g. removing an id that isn't present).
-- A corrupt file is caught (`catch (JsonException)`), quarantined via `AtomicFile.Quarantine`, and treated as empty rather than crashing the app.
+- The `Gate` (a `SemaphoreSlim(1, 1)`) that serializes every public method.
+- The in-memory cache, and the rule that `LoadAsync`/`SaveAsync` **assume the caller already holds the gate**.
+- The crash-safe write (`.tmp` sibling + atomic rename, via `AtomicFile`) and the corrupt-file quarantine — a `JsonException` moves the bad bytes to a `.corrupt` sibling and the store starts empty rather than crashing.
+- The `Changed` event, raised through `RaiseChanged()` **after** the gate is released and **only when something actually changed**.
 
-Skeleton for a new single-user store (mirrors `KHost.Mobile/Services/JsonFileVenueStore.cs` — the simplest example; see [Per-singer namespacing](#per-singer-namespacing) below if the new store needs one file per singer instead):
+A subclass supplies which file, which serializer context, and a label for log lines. Most stores cache the stored list as-is and use the one-parameter `JsonFileStore<T>`:
 
 ```csharp
-public sealed class JsonFileFooStore(IAppDataDirectory paths, ILogger<JsonFileFooStore>? logger = null) : IFooStore
+public sealed class JsonFileFooStore : JsonFileStore<Foo>, IFooStore
 {
-    private readonly string _filePath = Path.Combine(paths.AppDataDirectory, "foo.json");
-    private readonly SemaphoreSlim _gate = new(1, 1);
-    private readonly ILogger _log = logger ?? NullLogger<JsonFileFooStore>.Instance;
+    private readonly string _filePath;
 
-    private List<Foo>? _items;
+    public JsonFileFooStore(IAppDataDirectory paths, ILogger<JsonFileFooStore>? logger = null)
+        : base(logger ?? NullLogger<JsonFileFooStore>.Instance)
+        => _filePath = Path.Combine(paths.AppDataDirectory, "foo.json");
 
-    public event EventHandler? Changed;
+    protected override JsonTypeInfo<List<Foo>> TypeInfo => FooJsonContext.Default.ListFoo;
+    protected override string Label => "Foos";
+    protected override string PathFor(Guid? key) => _filePath;
 
     public async Task<IReadOnlyList<Foo>> GetAllAsync()
     {
-        await _gate.WaitAsync();
+        await Gate.WaitAsync();
         try { return await LoadAsync(); }
-        finally { _gate.Release(); }
+        finally { Gate.Release(); }
     }
 
     public async Task AddAsync(Foo item)
     {
-        await _gate.WaitAsync();
+        await Gate.WaitAsync();
         try
         {
             var items = await LoadAsync();
             items.Add(item);
             await SaveAsync(items);
         }
-        finally { _gate.Release(); }
+        finally { Gate.Release(); }
 
-        Changed?.Invoke(this, EventArgs.Empty);   // after release, and a real change happened
-    }
-
-    // Callers must hold _gate.
-    private async Task<List<Foo>> LoadAsync()
-    {
-        if (_items is not null)
-            return _items;
-        if (!File.Exists(_filePath))
-            return _items = [];
-
-        try
-        {
-            await using var stream = File.OpenRead(_filePath);
-            _items = await JsonSerializer.DeserializeAsync(stream, FooJsonContext.Default.ListFoo) ?? [];
-        }
-        catch (JsonException ex)
-        {
-            _log.LogWarning(ex, "Foo file at {Path} is corrupt; quarantining and starting empty", _filePath);
-            AtomicFile.Quarantine(_filePath);
-            _items = [];
-        }
-        return _items;
-    }
-
-    // Callers must hold _gate.
-    private async Task SaveAsync(List<Foo> items)
-    {
-        _items = items;
-        await AtomicFile.WriteAsync(_filePath,
-            stream => JsonSerializer.SerializeAsync(stream, items, FooJsonContext.Default.ListFoo));
+        RaiseChanged();   // after release, and a real change happened
     }
 }
 ```
+
+Three optional overrides cover the stores that differ:
+
+| Override | Used by | Why |
+|---|---|---|
+| `CurrentKey` | `JsonFileSongListStore`, `JsonFileTonightStore` | Returns the active singer, so the cache invalidates on a switch and the file path follows. See [Per-singer namespacing](#per-singer-namespacing). |
+| `OnLoadedAsync` | `JsonFileSongListStore` | A one-time on-disk migration; returning true has the migrated list written straight back. |
+| `Project` / `Flatten` | `JsonFileLyricsCache` | Its in-memory shape is a `Dictionary` keyed by title+artist while the file is a flat array — the only store whose cache isn't the list. It derives from the two-parameter `JsonFileStore<TItem, TCache>`. |
+
+**The per-singer write rule is enforced by the base**, not by each store remembering it: `LoadAsync` records the key it read under, and `SaveAsync` writes to *that* key's path — never a freshly re-read active-singer id. A singer switch landing between a load and its write therefore cannot put one singer's songs into another singer's file.
 
 Plus the source-gen context (see [Serialization](#serialization)) and a `builder.Services.AddSingleton<IFooStore, JsonFileFooStore>();` line in `MauiProgram.cs`.
 
@@ -111,7 +92,7 @@ Import/Export (`Components/Pages/ImportExport.razor`, `Services/SingerProfileCod
 
 ## Per-singer namespacing
 
-The song-list and Tonight stores are namespaced per singer (`KHost.Mobile/Services/SingerDataFiles.cs`):
+The song-list and Tonight stores are namespaced per singer (`KHost.Mobile.Infrastructure/Logic/SingerDataFiles.cs`):
 
 ```csharp
 public static string SongList(Guid singerId) => $"song-list-{singerId:N}.json";
@@ -126,7 +107,7 @@ Both stores take an optional `IAppSession? session` in their constructor:
 - **With no session** (`session is null` — the integration-test path, or pre-seed before any singer exists), `PathFor(null)` falls back to the legacy single-user file name (`SingerDataFiles.LegacySongList` = `"song-list.json"`, `LegacyTonight` = `"tonight.json"`).
 - The store subscribes to `session.ActiveSingerChanged` and **re-raises its own `Changed` event** on a switch, so UI bound to `Changed` reloads the new singer's data exactly as it would after any mutation.
 
-`KHost.Mobile.IntegrationTests/PerSingerStoreTests.cs` exercises this directly: two singers get independent lists and independent on-disk files, a switch fires `Changed` exactly once (not on a same-singer "switch"), and the session-less constructor falls back to `song-list.json`.
+`KHost.Mobile.IntegrationTests/Infrastructure/Services/PerSingerStoreTests.cs` exercises this directly: two singers get independent lists and independent on-disk files, a switch fires `Changed` exactly once (not on a same-singer "switch"), and the session-less constructor falls back to `song-list.json`.
 
 ## Migrations
 
@@ -157,12 +138,12 @@ MigrateLegacyFile(SingerDataFiles.LegacyTonight, SingerDataFiles.Tonight(active.
 
 **To add a new migration safely**, follow one of these two templates:
 
-1. **Field/shape change** — keep the old field(s) on the model marked legacy; write an idempotent `Migrate*` function that checks "already migrated?" first and returns `false` if so; call it from the owning store's `LoadAsync` over every loaded item, while still holding `_gate`; only `SaveAsync` if something actually changed.
+1. **Field/shape change** — keep the old field(s) on the model marked legacy; write an idempotent `Migrate*` function that checks "already migrated?" first and returns `false` if so; call it from the store's `OnLoadedAsync` override over every loaded item, and return true so the base writes the migrated list straight back.
 2. **Whole-file move** — guard with `File.Exists(src) && !File.Exists(dst)` so it's move-once; wrap the move in try/catch for `IOException`/`UnauthorizedAccessException`; treat failure as best-effort, not fatal.
 
 ## Atomic writes
 
-`KHost.Mobile/Services/AtomicFile.cs` gives every store crash-safe writes:
+`KHost.Mobile.Infrastructure/Logic/AtomicFile.cs` gives every store crash-safe writes:
 
 ```csharp
 public static async Task WriteAsync(string path, Func<Stream, Task> writeContents)
@@ -186,7 +167,7 @@ Every persisted type goes through a `System.Text.Json` **source-generation** con
 
 - Add `[JsonSerializable(typeof(List<Foo>))]` to the owning context (a new one, or an existing one if the type is naturally grouped — e.g. `SongListJsonContext` also declares `Performance` because it's nested inside `SongListItem`).
 - If the type is only ever serialized as a bare element inside another serialized type (like `Performance` inside `SongListItem`), the generator still needs its own `[JsonSerializable(typeof(Performance))]` line if anything serializes/deserializes it standalone (`SongListJsonContext` does, for exactly this reason).
-- Existing contexts, one per feature: `SongListJsonContext`, `TonightJsonContext`, `SingerJsonContext`, `VenueJsonContext`, `LyricsCacheJsonContext`, `ProfileJsonContext` (all in `KHost.Mobile/Services/`).
+- Existing contexts, one per feature: `SongListJsonContext`, `TonightJsonContext`, `SingerJsonContext`, `VenueJsonContext`, `LyricsCacheJsonContext`, `ProfileJsonContext` (all in `KHost.Mobile.UI/Services/`).
 
 ## Settings storage
 

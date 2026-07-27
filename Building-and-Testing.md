@@ -13,7 +13,7 @@ KHost Cue is a .NET 10 MAUI Blazor Hybrid app with Android, iOS, Windows and Mac
 If you have neither the Android SDK nor a JDK, .NET Android can fetch both at the versions this project targets:
 
 ```bash
-dotnet build KHost.Mobile/KHost.Mobile.csproj -f net10.0-android -t:InstallAndroidDependencies \
+dotnet build KHost.Mobile.UI/KHost.Mobile.UI.csproj -f net10.0-android -t:InstallAndroidDependencies \
   -p:AndroidSdkDirectory=$HOME/Library/Android/sdk -p:JavaSdkDirectory=$HOME/Library/Android/jdk \
   -p:AcceptAndroidSDKLicenses=true
 ```
@@ -23,7 +23,7 @@ Then export `ANDROID_HOME` and `JAVA_HOME` at those paths, or every build needs 
 **Restore evaluates every declared `TargetFramework`, not just the one you build with `-f`.** `KHost.Mobile.csproj` conditionally declares `net10.0-android` always, `net10.0-ios` on any non-Linux host, `net10.0-windows10.0.19041.0` on Windows, and `net10.0-maccatalyst` on macOS. A single-head build fails until *all* the heads the current OS declares have workloads installed. Run this once per machine instead of chasing individual missing-workload errors:
 
 ```bash
-dotnet workload restore KHost.Mobile/KHost.Mobile.csproj
+dotnet workload restore KHost.Mobile.UI/KHost.Mobile.UI.csproj
 ```
 
 `Directory.Build.props` applies `TreatWarningsAsErrors` + `EnforceCodeStyleInBuild` to every project in the repo — a `.editorconfig` style violation fails the build, not just an IDE squiggle.
@@ -34,13 +34,13 @@ All commands assume the repo root as the working directory. `-p:BaseOutputPath=.
 
 | Target | Command |
 |---|---|
-| **Android** (build only) | `dotnet build KHost.Mobile/KHost.Mobile.csproj -f net10.0-android "-p:BaseOutputPath=./obj/_build"` |
-| **Android** (build, deploy, launch) | `dotnet build KHost.Mobile/KHost.Mobile.csproj -f net10.0-android -t:Run "-p:BaseOutputPath=./obj/_build"` |
-| **Windows** (build) | `dotnet build KHost.Mobile/KHost.Mobile.csproj -f net10.0-windows10.0.19041.0 "-p:BaseOutputPath=./obj/_build"` |
-| **Windows** (run — fastest UI iteration, no emulator) | `dotnet run --project KHost.Mobile -f net10.0-windows10.0.19041.0 "-p:BaseOutputPath=./obj/_build"` |
-| **Mac Catalyst** (build — macOS only, dev preview, not a shipping target) | `dotnet build KHost.Mobile/KHost.Mobile.csproj -f net10.0-maccatalyst "-p:BaseOutputPath=./obj/_build"` |
-| **Mac Catalyst** (run) | `dotnet run --project KHost.Mobile -f net10.0-maccatalyst "-p:BaseOutputPath=./obj/_build"` |
-| **iOS** (simulator, build+deploy+launch — Mac only) | `dotnet build KHost.Mobile/KHost.Mobile.csproj -f net10.0-ios -t:Run "-p:BaseOutputPath=./obj/_build" "-p:_DeviceName=:v2:udid=<udid>"` |
+| **Android** (build only) | `dotnet build KHost.Mobile.UI/KHost.Mobile.UI.csproj -f net10.0-android "-p:BaseOutputPath=./obj/_build"` |
+| **Android** (build, deploy, launch) | `dotnet build KHost.Mobile.UI/KHost.Mobile.UI.csproj -f net10.0-android -t:Run "-p:BaseOutputPath=./obj/_build"` |
+| **Windows** (build) | `dotnet build KHost.Mobile.UI/KHost.Mobile.UI.csproj -f net10.0-windows10.0.19041.0 "-p:BaseOutputPath=./obj/_build"` |
+| **Windows** (run — fastest UI iteration, no emulator) | `dotnet run --project KHost.Mobile.UI -f net10.0-windows10.0.19041.0 "-p:BaseOutputPath=./obj/_build"` |
+| **Mac Catalyst** (build — macOS only, dev preview, not a shipping target) | `dotnet build KHost.Mobile.UI/KHost.Mobile.UI.csproj -f net10.0-maccatalyst "-p:BaseOutputPath=./obj/_build"` |
+| **Mac Catalyst** (run) | `dotnet run --project KHost.Mobile.UI -f net10.0-maccatalyst "-p:BaseOutputPath=./obj/_build"` |
+| **iOS** (simulator, build+deploy+launch — Mac only) | `dotnet build KHost.Mobile.UI/KHost.Mobile.UI.csproj -f net10.0-ios -t:Run "-p:BaseOutputPath=./obj/_build" "-p:_DeviceName=:v2:udid=<udid>"` |
 | **Clients library alone** | `dotnet build KHost.Mobile.Clients/KHost.Mobile.Clients.csproj` |
 
 Mac Catalyst builds `maccatalyst-arm64` only (Apple-silicon native; Debug would otherwise default to `maccatalyst-x64`, which runs under Rosetta) — that RID is scoped to the maccatalyst TFM in the csproj so it can't leak into other heads.
@@ -54,7 +54,7 @@ Mac Catalyst builds `maccatalyst-arm64` only (Apple-silicon native; Debug would 
 Target a specific device when more than one is attached:
 
 ```bash
-dotnet build KHost.Mobile/KHost.Mobile.csproj -f net10.0-android -t:Run \
+dotnet build KHost.Mobile.UI/KHost.Mobile.UI.csproj -f net10.0-android -t:Run \
   "-p:BaseOutputPath=./obj/_build" "-p:AdbTarget=-s <serial>"
 ```
 
@@ -67,14 +67,14 @@ dotnet build KHost.Mobile/KHost.Mobile.csproj -f net10.0-android -t:Run \
 ```bash
 xcrun simctl list devices available          # find the target udid
 xcrun simctl boot <udid>                     # boot it first
-dotnet build KHost.Mobile/KHost.Mobile.csproj -f net10.0-ios -t:Run \
+dotnet build KHost.Mobile.UI/KHost.Mobile.UI.csproj -f net10.0-ios -t:Run \
   "-p:BaseOutputPath=./obj/_build" "-p:_DeviceName=:v2:udid=<udid>"
 ```
 
 **`-t:Run` can stall on the iOS simulator even when the build succeeded.** If the log reaches `Build succeeded` but nothing installs, skip MSBuild's deploy and install the bundle directly — safe here because, unlike Android's Fast Deployment, the simulator bundle carries its own assemblies:
 
 ```bash
-xcrun simctl install <udid> KHost.Mobile/obj/_buildDebug/net10.0-ios/iossimulator-arm64/KHost.Mobile.app
+xcrun simctl install <udid> KHost.Mobile.UI/obj/_buildDebug/net10.0-ios/iossimulator-arm64/KHost.Mobile.app
 xcrun simctl launch  <udid> khost.mobile
 ```
 
@@ -83,7 +83,7 @@ xcrun simctl launch  <udid> khost.mobile
 A cold iOS build looks dead at the asset-catalog compile step: `_CoreCompileImageAssets` shells out to `xcrun actool`, which prints **nothing** for several minutes while it works. A foreground build sitting silent that long looks stuck and invites getting killed — which is how a simulator ends up still running last month's build. Run it detached and tail the log instead (`*.log` is gitignored):
 
 ```bash
-dotnet build KHost.Mobile/KHost.Mobile.csproj -f net10.0-ios "-p:BaseOutputPath=./obj/_build" -v:n > ios-build.log 2>&1 &
+dotnet build KHost.Mobile.UI/KHost.Mobile.UI.csproj -f net10.0-ios "-p:BaseOutputPath=./obj/_build" -v:n > ios-build.log 2>&1 &
 tail -f ios-build.log
 ```
 
@@ -141,7 +141,9 @@ Backups are the only safety net against a redeploy that reinstalls, so the newes
 
 ## Testing
 
-Two xUnit projects, both targeting plain `net10.0` — **neither needs the MAUI workload**. Each references `KHost.Mobile.Clients` normally (a plain library, no MAUI dependency), which is how the `Matching/` types below get exercised. But neither can reference the MAUI head (`KHost.Mobile`) directly — a `net10.0` project can't reference a MAUI head — so the MAUI-free source under test (models, JSON stores) is pulled in instead via linked `<Compile>` items in each `.csproj`, pointing at files under `KHost.Mobile/Models` and `KHost.Mobile/Services`. The stores' only device dependency, the app-data path, is abstracted behind `IAppDataDirectory`; the integration project fakes it with `TempAppDataDirectory`, pointed at a real (but throwaway) temp folder.
+Two xUnit projects, both targeting plain `net10.0` — **neither needs the MAUI workload**. Each references `KHost.Mobile.Abstractions`, `.Common`, `.Infrastructure` and `.Clients` directly; none of those knows MAUI exists, so there is nothing to work around. The stores' only device dependency, the app-data path, is abstracted behind `IAppDataDirectory`; the integration project fakes it with `TempAppDataDirectory`, pointed at a real (but throwaway) temp folder.
+
+> This used to need ~56 hand-maintained `<Compile Include>` links, one per file, because the models and stores lived in the MAUI head and a `net10.0` project cannot reference a MAUI project. Pulling them out into Abstractions and Infrastructure removed that list. **If you find yourself adding a `<Compile Include>` to a test project, the type is in the wrong project** — move it down a layer instead.
 
 | Suite | Command | Covers |
 |---|---|---|
@@ -178,7 +180,7 @@ Two traps in the docs-grid script silently photograph the wrong screen: sheets *
 | Gotcha | Detail |
 |---|---|
 | **iOS can't build on Windows** | Needs a paired Mac. A bare `dotnet build` on the solution from Windows surfaces iOS/Apple-toolchain errors that are not your code — build the Android head explicitly to verify on Windows, and use the Windows head for fast UI iteration; iOS is validated with a Mac in the loop. |
-| **Restore evaluates every declared TFM** | Even with `-f`, restore walks every TFM the csproj declares for the current host OS, so a single-head build fails until all of them have workloads. `dotnet workload restore KHost.Mobile/KHost.Mobile.csproj` fixes it. |
+| **Restore evaluates every declared TFM** | Even with `-f`, restore walks every TFM the csproj declares for the current host OS, so a single-head build fails until all of them have workloads. `dotnet workload restore KHost.Mobile.UI/KHost.Mobile.UI.csproj` fixes it. |
 | **Mac Catalyst needs full Xcode, not Command Line Tools** | Three separate checks, all of which look like build breakage but aren't: (1) `xcode-select -p` must point at `/Applications/Xcode.app/Contents/Developer` (`sudo xcode-select -s …`); (2) the license must be accepted (`sudo xcodebuild -license accept`) — **`xcodebuild -version` succeeds without it**, so it is *not* a valid check; read `IDEXcodeVersionForAgreedToGMLicense` from `/Library/Preferences/com.apple.dt.Xcode` instead; (3) `xcodebuild -runFirstLaunch` must have installed the extra components, or `actool` fails with `ibtoold failed IDE initialization`. |
 | **`FileSystem.AppDataDirectory` is the `Data` *subfolder*** | On unpackaged Windows it's `%LOCALAPPDATA%\KHost\khost.mobile\Data\` (parent folders are the appxmanifest `PublisherDisplayName`=`KHost` and `ApplicationId`=`khost.mobile`) — **not** the parent `khost.mobile\`. Seeding/inspecting persisted state must target `Data\`. Pre-rename builds wrote to the legacy `%LOCALAPPDATA%\User Name\com.companyname.khost.mobile\Data\`, which current builds ignore. |
 | **Windows-head UI automation is flaky** | WebView2 swallows the *first* SendKeys burst after launch, and scroll position varies between launches (fixed click coordinates drift). For persistence checks, seed/read the JSON files under `Data\` directly instead of driving the form; to drive the UI itself, use `playwright/` (real CDP locators sidestep the SendKeys/coordinate flakiness). |

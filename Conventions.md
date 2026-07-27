@@ -24,17 +24,17 @@ Everything below that isn't in that table — folder-equals-namespace, `sealed` 
 
 ## Language & style
 
-- **File-scoped namespaces; folder = namespace.** `KHost.Mobile/Services/JsonFileSingerStore.cs` → `namespace KHost.Mobile.Services;`.
+- **File-scoped namespaces; folder = namespace.** `KHost.Mobile.Infrastructure/Services/JsonFileSingerStore.cs` → `namespace KHost.Mobile.Services;`.
 - **`sealed` on every concrete type** — classes, records, exceptions. Nothing in this codebase is designed for inheritance.
 - **`sealed record` (positional) for DTOs/value types; mutable `class` for JSON-persisted, editable entities — and say why in a comment.** Compare:
 
   ```csharp
-  // KHost.Mobile.Clients/Enrichment/TrackMetadata.cs — immutable lookup result
+  // KHost.Mobile.Abstractions/Clients/Metadata/TrackMetadata.cs — immutable lookup result
   public sealed record TrackMetadata(string? MatchedTitle, string? MatchedArtist, int? Year, string? Genre, string? ArtworkUrl);
   ```
 
   ```csharp
-  // KHost.Mobile/Models/SongListItem.cs — mutable, edited in place, persisted to disk
+  // KHost.Mobile.Abstractions/Models/SongListItem.cs — mutable, edited in place, persisted to disk
   /// Mutable class (not a record) because a rating can be edited after the fact from the history sheet.
   public sealed class Performance
   {
@@ -47,7 +47,7 @@ Everything below that isn't in that table — folder-equals-namespace, `sealed` 
 - **Primary constructors for DI and exceptions; use the parameter by name, don't copy it to a field.**
 
   ```csharp
-  // KHost.Mobile/Services/JsonFileSingerStore.cs
+  // KHost.Mobile.Infrastructure/Services/JsonFileSingerStore.cs
   public sealed class JsonFileSingerStore(IAppDataDirectory paths, ILogger<JsonFileSingerStore>? logger = null) : ISingerStore
   {
       private readonly string _filePath = Path.Combine(paths.AppDataDirectory, "singers.json");
@@ -62,7 +62,7 @@ Everything below that isn't in that table — folder-equals-namespace, `sealed` 
 
 - Every `Task`-returning method gets the **`Async` suffix**.
 - Library/network methods take a trailing `CancellationToken cancellationToken = default` and thread it through **every** await — see `LrcLibLyricsClient.FetchAsync` below.
-- **`ConfigureAwait(false)`** in `KHost.Mobile.Clients` and other non-UI/background code. **Deliberate exception:** the UI-thread JSON stores (`JsonFile*Store` in `KHost.Mobile/Services/`) omit it — they rely on the Blazor sync context.
+- **`ConfigureAwait(false)`** in `KHost.Mobile.Clients` and other non-UI/background code. **Deliberate exception:** the UI-thread JSON stores (`JsonFile*Store` in `KHost.Mobile.UI/Services/`) omit it — they rely on the Blazor sync context.
 - Network calls use the filter idiom, cancel-check first, then rethrow a domain exception:
 
   ```csharp
@@ -100,10 +100,10 @@ Everything below that isn't in that table — folder-equals-namespace, `sealed` 
   ```
 
 - **Levels**: `Debug` for routine flow (store load/save, a lookup's start/outcome), `Information` for notable one-offs (an import count, every outbound HTTP request/response), `Warning` for a swallowed/degraded failure (corrupt file, failed cover download, a lookup that will retry).
-- **`LoggingHttpMessageHandler`** (`KHost.Mobile/Diagnostics/`) is chained onto every typed `HttpClient` in `MauiProgram` — the one seam that captures what the native platform HTTP stack actually sent/received on-device:
+- **`LoggingHttpMessageHandler`** (`KHost.Mobile.UI/Diagnostics/`) is chained onto every typed `HttpClient` in `MauiProgram` — the one seam that captures what the native platform HTTP stack actually sent/received on-device:
 
   ```csharp
-  builder.Services.AddHttpClient<ILyricsClient, LrcLibLyricsClient>(http => { ... })
+  builder.Services.AddHttpClient<ILyricsLookup, LrcLibLyricsClient>(http => { ... })
       .AddHttpMessageHandler<LoggingHttpMessageHandler>();
   ```
 
@@ -133,25 +133,33 @@ if (response.StatusCode == HttpStatusCode.NotFound)
 
 Each pattern has a fixed shape used throughout the codebase. Skeletons only — see the linked pages for the full picture.
 
-**Local store** — `IFooStore` + `JsonFileFooStore`, singleton in `MauiProgram`:
+**Local store** — `IFooStore` (in Abstractions) + `JsonFileFooStore` (in Infrastructure), singleton in `MauiProgram`. The base class owns the gate, the cache, the crash-safe write and the corrupt-file quarantine; a subclass supplies only which file and which serializer context:
 
 ```csharp
-public sealed class JsonFileFooStore(IAppDataDirectory paths, ILogger<JsonFileFooStore>? logger = null) : IFooStore
+public sealed class JsonFileFooStore : JsonFileStore<Foo>, IFooStore
 {
-    private readonly SemaphoreSlim _gate = new(1, 1);
-    private List<Foo>? _cache;
-    public event EventHandler? Changed;
-    // public methods: await _gate.WaitAsync(); try { ... } finally { _gate.Release(); }
-    // Changed fires AFTER the gate is released, only when something actually changed.
+    public JsonFileFooStore(IAppDataDirectory paths, ILogger<JsonFileFooStore>? logger = null)
+        : base(logger ?? NullLogger<JsonFileFooStore>.Instance)
+        => _filePath = Path.Combine(paths.AppDataDirectory, "foos.json");
+
+    protected override JsonTypeInfo<List<Foo>> TypeInfo => FooJsonContext.Default.ListFoo;
+    protected override string Label => "Foos";
+    protected override string PathFor(Guid? key) => _filePath;
+
+    // public methods: await Gate.WaitAsync(); try { ... await LoadAsync() / await SaveAsync(x) ... }
+    //                 finally { Gate.Release(); }
+    // RaiseChanged() fires AFTER the gate is released, only when something actually changed.
 }
 ```
+
+A per-singer store also overrides `CurrentKey` (the active singer), and one needing a one-time on-disk migration overrides `OnLoadedAsync`. If the in-memory shape isn't the stored list — only `JsonFileLyricsCache`, which is keyed — derive from the two-parameter `JsonFileStore<TItem, TCache>` and supply `Project`/`Flatten`.
 
 See [Data storage](Data-Storage).
 
 **Client backend** (`KHost.Mobile.Clients`) — MAUI-free, injected `HttpClient`, parsing isolated in a static parser class:
 
 ```csharp
-public sealed class LrcLibLyricsClient(HttpClient httpClient) : ILyricsClient
+public sealed class LrcLibLyricsClient(HttpClient httpClient) : ILyricsLookup
 {
     public async Task<LyricsResult?> FetchAsync(string title, string artist, CancellationToken cancellationToken = default)
     {

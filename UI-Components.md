@@ -1,6 +1,6 @@
 # UI components
 
-Developer-facing reference for the shared Razor components and JS interop modules under `KHost.Mobile/Components/` and `KHost.Mobile/wwwroot/js/`. For the conventions these follow, see [Conventions](Conventions); for the app shell's data flow, see [Architecture](Architecture).
+Developer-facing reference for the shared Razor components and JS interop modules under `KHost.Mobile.UI/Components/` and `KHost.Mobile.UI/wwwroot/js/`. For the conventions these follow, see [Conventions](Conventions); for the app shell's data flow, see [Architecture](Architecture).
 
 ## Component inventory
 
