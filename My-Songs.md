@@ -1,6 +1,6 @@
 # My Songs
 
-My Songs is your personal wishlist of songs you'd like to sing — nothing here comes from a shared server, it's just what you've added on this device. It's the 📓 My Songs tab in the bottom bar, next to 🎤 Tonight.
+My Songs is your personal wishlist of songs you'd like to sing — nothing here comes from a shared server, it's what you've added on this device. It's the 📓 My Songs tab in the bottom bar, next to 🎤 Tonight.
 
 ## The list
 
@@ -14,7 +14,7 @@ Each song is a card. From top to bottom:
 
 The card's background is the song's album art when the app has found one.
 
-The heading above the list reads **"My songs (N)"** with your song count — it narrows to "X of Y" while a filter is active. The list loads more cards automatically as you scroll near the bottom; you don't need to tap anything.
+The heading above the list reads **"My songs (N)"** with your song count — it narrows to "X of Y" while a filter is active. The list loads more cards automatically as you scroll near the bottom.
 
 ## Adding a song
 

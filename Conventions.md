@@ -63,7 +63,7 @@ Everything below that isn't in that table — folder-equals-namespace, `sealed` 
 
 - Every `Task`-returning method gets the **`Async` suffix**.
 - Library/network methods take a trailing `CancellationToken cancellationToken = default` and thread it through **every** await — see `LrcLibLyricsClient.FetchAsync` below.
-- **`ConfigureAwait(false)`** in `KHost.Mobile.Clients` and other non-UI/background code. **Deliberate exception:** the UI-thread JSON stores (`JsonFile*Store` in `KHost.Mobile.Infrastructure/Services/`) omit it — they rely on the Blazor sync context.
+- **`ConfigureAwait(false)`** in `KHost.Mobile.Clients` and other non-UI/background code. **Exception:** the UI-thread JSON stores (`JsonFile*Store` in `KHost.Mobile.Infrastructure/Services/`) omit it — they rely on the Blazor sync context.
 - Network calls use the filter idiom, cancel-check first, then rethrow a domain exception:
 
   ```csharp
@@ -203,7 +203,7 @@ See [UI components](UI-Components).
   dotnet test KHost.Mobile.IntegrationTests/KHost.Mobile.IntegrationTests.csproj "-p:BaseOutputPath=./obj/_build"
   ```
   See [Building & testing](Building-and-Testing) for what each suite covers.
-- **Don't commit or push unless explicitly asked** — this applies to AI agents working in the repo, and is a reasonable default for a contributor's own workflow too.
+- **Don't commit or push unless explicitly asked** — applies to AI agents working in the repo and to contributors' own workflow alike.
 - **Keep the docs in sync with the app.** `README.md` is product-facing — update its feature list (and screenshot grid where relevant) whenever a user-facing feature changes. `DEVELOPMENT.md` is developer-facing — build/test commands and **Design notes** (rationale for a new reusable component, a storage/serving decision, a platform workaround) belong there, not in the README.
 - **`/research/` is gitignored and must never be committed** — local planning/research notes and scratch data only.
 - **Secrets via user-secrets/config** — never hard-coded or committed.

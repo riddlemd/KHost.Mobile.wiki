@@ -90,7 +90,7 @@ Each action shows a live count of what it would remove, and is disabled when tha
 
 ## A note on the Surprise draw options
 
-The five "Surprise me" toggles under **My Songs** above (skip sung today, favour well-sung, never-sung only, favorites only, draw only from filtered songs) are the exact same settings shown on the 🎲's press-and-hold options sheet on My Songs — changing one updates the other immediately. They're duplicated deliberately: a long press has no assistive-tech equivalent, so without a copy here, anyone who can't perform a press-and-hold gesture would have no way to reach them. See [Surprise me](Surprise-Me).
+The five "Surprise me" toggles under **My Songs** above (skip sung today, favour well-sung, never-sung only, favorites only, draw only from filtered songs) are the exact same settings shown on the 🎲's press-and-hold options sheet on My Songs — changing one updates the other immediately. A long press has no assistive-tech equivalent, so the same controls are reachable through Settings too. See [Surprise me](Surprise-Me).
 
 ## Where your settings live
 

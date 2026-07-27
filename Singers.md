@@ -1,6 +1,6 @@
 # Singers
 
-KHost Cue supports several people sharing one phone — pass it around the table and each person keeps their own list. There's no login and no PIN: switching who's active is just a tap (or a press-and-hold).
+KHost Cue supports several people sharing one phone — pass it around the table and each person keeps their own list. There's no login and no PIN: switching who's active is a tap (or a press-and-hold).
 
 ## What's per-singer vs. shared
 
@@ -40,7 +40,7 @@ Tap **＋ Add**, or tap a row, to open the singer editor:
 
 **Deleting a singer** — offered in the editor, but only when there's more than one singer; the last one can't be removed. Deleting the active singer automatically hands "active" to another singer first, so the app is never left with no one selected.
 
-**This is destructive**: deleting a singer permanently deletes their My Songs wishlist and their Tonight set from the device, along with their saved list view (filters/sort/scroll). There's no undo and no way to keep just their songs — back up first with [Import & export](Import-and-Export) if you want to keep a record.
+**This is destructive**: deleting a singer permanently deletes their My Songs wishlist and their Tonight set from the device, along with their saved list view (filters/sort/scroll). There's no undo and no way to keep only their songs — back up first with [Import & export](Import-and-Export) if you want to keep a record.
 
 ## First run
 

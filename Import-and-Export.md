@@ -18,7 +18,7 @@ Reach this page from the header menu → **Import / Export**. It's the only plac
 - **Add as a new singer** — "[name] joins this device with their own My Songs and history, and becomes the active singer." This is the real restore/move path: the singer, their songs, and their history all come across as-is, and the app switches to them. Importing your own backup back onto the same phone updates that singer rather than creating a duplicate.
 - **Merge songs into [current singer]** — "Just the songs, added to your current list. Identity and history are left behind." Only the songs' details (title, artist, notes, genre, year, enjoyment, favorite and tags) are copied into whoever you're currently signed in as; a song already on your list (matched by title and artist) is skipped, and no performance history comes along.
 
-An older export file that's just a bare list of songs (no singer attached) is accepted too — it's merged straight into your current list the same way.
+An older export file that's a bare list of songs (no singer attached) is accepted too — it's merged straight into your current list the same way.
 
 ## Venues
 
@@ -42,7 +42,7 @@ Import **merges** — nothing is replaced wholesale. A venue you already have ge
 | **Import from Spotify** | *"A public playlist link"* |
 | **Import from YouTube Music** | *"A public playlist link"* |
 
-No account or sign-in, on either side — just paste a link to a **public** playlist and tap **Fetch playlist**.
+No account or sign-in, on either side — paste a link to a **public** playlist and tap **Fetch playlist**.
 
 **What you can paste:**
 
@@ -73,7 +73,7 @@ If *Settings → My Songs → **"Enable Auto-fill Year & Genre"*** is on, the sh
 
 These lookups are spaced out rather than fired all at once, controlled by *Settings → App → **"Import lookup speed"*** — **Gentle**, **Normal**, or **Fast**. Faster finishes sooner, but risks the lookup provider refusing requests partway through a big playlist; Gentle is the safest choice for a long one.
 
-If auto-fill is off, the sheet just closes after the import, and each song picks up year/genre/cover art the normal way the first time you open it (see [Metadata & album art](Metadata-and-Album-Art)).
+If auto-fill is off, the sheet closes after the import, and each song picks up year/genre/cover art the normal way the first time you open it (see [Metadata & album art](Metadata-and-Album-Art)).
 
 ## Duplicate handling
 

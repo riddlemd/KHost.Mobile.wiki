@@ -51,7 +51,7 @@ A file you export (Import & Export) is handed to your phone's normal share sheet
 
 | Permission | When it's asked for | What it's for | If you say no |
 |---|---|---|---|
-| Internet / network access | Granted automatically when the app is installed (Android); no separate prompt on iOS | Every request in the table above | Not something you can deny separately — without it, the online-only features above simply fail quietly |
+| Internet / network access | Granted automatically when the app is installed (Android); no separate prompt on iOS | Every request in the table above | Not something you can deny separately — without it, the online-only features above fail quietly |
 | Camera | The first time you tap the QR-scan button next to a venue's KaraFun ID field | Scanning a venue's KaraFun QR code | The scan silently finds nothing; you can still paste the KaraFun link or type the ID by hand — every KaraFun field has a non-camera way in |
 | Location, only while the app is open | Only when **Enable Venue Auto-detect** is on *and* at least one saved venue has a location saved on it — never otherwise | Automatically switching your active venue to the nearest one you've saved as you move | Auto-detect silently does nothing; you pick your venue manually from the header, same as always |
 | Vibration | Granted automatically at install (Android) | The buzz on a QR-code scan, and on a press-and-hold gesture when **Enable Haptic Feedback** is on | No vibration; nothing else changes |
@@ -64,7 +64,7 @@ Everything the app stores lives in the app's own private storage area on your ph
 
 - On a normal phone, other apps can't read this storage. It becomes readable in plain text only through a full, unencrypted device backup or with developer (USB-debugging) access — not through ordinary use.
 - **Updating the app to a newer version keeps everything.** Only **uninstalling** it erases your data.
-- **Danger zone** in Settings: **Clear lyrics cache** and **Clear album art cache** delete those caches immediately, no confirmation asked — both simply re-fetch the next time they're needed, so nothing is lost for good. **Clear song list** deletes the current singer's whole My Songs list, including performance history, and does ask you to confirm first, since that one genuinely can't be undone. None of the three clears touch the network — they only delete files already on your phone.
+- **Danger zone** in Settings: **Clear lyrics cache** and **Clear album art cache** delete those caches immediately, no confirmation asked — both re-fetch the next time they're needed, so nothing is lost for good. **Clear song list** deletes the current singer's whole My Songs list, including performance history, and does ask you to confirm first, since that one genuinely can't be undone. None of the three clears touch the network — they only delete files already on your phone.
 
 ## Making the app fully offline
 
@@ -80,7 +80,7 @@ Every online feature sits behind its own Settings toggle. With all of the follow
 | Enable Update Notifications (App) | The GitHub release check |
 | Enable "Find on YouTube/Spotify/KaraFun" Button (Song Details / KaraFun) | Hides each quick-link button; even left on, tapping one only opens your browser — the app itself never fetches anything |
 
-Import & Export's Spotify/YouTube Music playlist import has no dedicated toggle — it's simply not reached unless you open Import & Export and paste a link yourself, so leaving it alone is the same as disabling it. See [Import & export](Import-and-Export).
+Import & Export's Spotify/YouTube Music playlist import has no dedicated toggle — it's not reached unless you open Import & Export and paste a link yourself, so leaving it alone is the same as disabling it. See [Import & export](Import-and-Export).
 
 ## A note on diagnostic logging
 

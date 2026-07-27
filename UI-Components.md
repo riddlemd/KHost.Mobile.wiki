@@ -51,7 +51,7 @@ Every bottom sheet in the app wraps `Sheet.razor` rather than hand-rolling its o
 - **`Open`** defaults to `true` — a sheet already guarded by the host's own `@if` can just wrap the content (Razor rejects a bare `@{ }` inside child content, so the default exists to make that pattern work).
 - **`OnClose`** fires from the ✕, the backdrop, and a pull-down dismiss *unless* `OnSwipeDismiss` is wired.
 - **`OnSwipeDismiss`** fires instead of `OnClose` when a pull-down means something other than "cancel". `RatingPromptSheet` is the example: pulling down there **logs the sing unrated** (same as its Skip button), not "discard and lose the rating" — see its `DismissFromSwipeAsync`.
-- **Never hand-roll `khSheet.register`/`setLock` in a page.** Wrap `Sheet` instead; the lock-stranding bug (a sheet closed by touch swipe-dismiss skipping normal teardown) is exactly what the DOM-read `syncLock` approach exists to avoid.
+- **Never hand-roll `khSheet.register`/`setLock` in a page.** Wrap `Sheet` instead — the DOM-read `syncLock` approach avoids the lock-stranding bug where a sheet closed by touch swipe-dismiss skips normal teardown.
 
 ## JS interop modules (`wwwroot/js/`)
 
@@ -85,13 +85,13 @@ One pointer-event state machine, event-delegated on a stable container, serving 
 | `holdingClass` | `is-holding` | class applied to the row while a hold is armed |
 | `swipeEnabled` | `true` | set `false` to disable swipe-to-remove entirely (tap/hold only) |
 
-**Press-and-hold semantics**: the dwell is `HOLD_MS = 500` (matching the platform long-press context-menu timing). A hold that fires **owns the gesture** — the follow-up `pointerup`/`click` is swallowed (`swallowNextClick`, armed on release not on fire, since a completed hold can still open something under the finger, e.g. `PerformanceHistorySheet`'s date editor, that the trailing click would otherwise dismiss instantly). Any real movement past `TAP_SLOP` (10px, either axis) cancels a pending hold — a moving finger was never dwelling. Venues and Singers use `holdMethod` to set-and-pin the active row, confirmed by `IHaptics.LongPress()` from the C# side (see below) — the row's own re-render (an "Active" badge) is the only visual confirmation otherwise.
+**Press-and-hold semantics**: the dwell is `HOLD_MS = 500` (matching the platform long-press context-menu timing). A hold that fires **owns the gesture** — the follow-up `pointerup`/`click` is swallowed (`swallowNextClick`, armed on release, not on fire — a completed hold can still open something under the finger, e.g. `PerformanceHistorySheet`'s date editor, that a trailing click would otherwise dismiss instantly). Movement past `TAP_SLOP` (10px, either axis) cancels a pending hold. Venues and Singers use `holdMethod` to set-and-pin the active row, confirmed by `IHaptics.LongPress()` from the C# side (see below) — the row's re-render (an "Active" badge) is the only visual confirmation otherwise.
 
 `pointerup`/`pointercancel` are bound on `window`, not the container: a hold that opened an overlay over the row means the release lands on that overlay instead, so a container-bound listener would never fire and strand `active`, killing every later gesture on the list. Each registration's handler checks `pointerId` ownership before acting, so sharing `window` across multiple registered lists is safe.
 
 ### The `IHaptics` naming trap
 
-`Services/IHaptics.cs` is deliberately **not** named `IHapticFeedback` — MAUI Essentials' global usings already bring `Microsoft.Maui.Devices.IHapticFeedback` into scope, and reusing that name would collide. `IHaptics.LongPress()` is best-effort: silent no-op with no hardware, haptics off system-wide, or `IAppSettings.HapticsEnabled` off. Used from `SurpriseFab.razor` (`Hold()`) and the swipe-driven set-active gesture on Venues/Singers.
+`Services/IHaptics.cs` is **not** named `IHapticFeedback` — MAUI Essentials' global usings already bring `Microsoft.Maui.Devices.IHapticFeedback` into scope, and reusing that name would collide. `IHaptics.LongPress()` is best-effort: silent no-op with no hardware, haptics off system-wide, or `IAppSettings.HapticsEnabled` off. Used from `SurpriseFab.razor` (`Hold()`) and the swipe-driven set-active gesture on Venues/Singers.
 
 ## Interop conventions
 
@@ -116,7 +116,7 @@ One pointer-event state machine, event-delegated on a stable container, serving 
 
 ## Theming & CSS
 
-`wwwroot/app.css` defines `--kh-` design tokens on `:root` (`--kh-primary`, `--kh-bg`, `--kh-surface`, `--kh-text`, `--kh-border`, `--kh-danger`, `--kh-warn`, `--kh-star-hot`/`--kh-star-cool`, `--kh-shadow`, etc.), consumed everywhere instead of hardcoded colors — the file's own comment calls out `color-mix()` on the primary token rather than a hardcoded `rgba()`, precisely because the primary is overridden per-singer at runtime.
+`wwwroot/app.css` defines `--kh-` design tokens on `:root` (`--kh-primary`, `--kh-bg`, `--kh-surface`, `--kh-text`, `--kh-border`, `--kh-danger`, `--kh-warn`, `--kh-star-hot`/`--kh-star-cool`, `--kh-shadow`, etc.), consumed everywhere instead of hardcoded colors — the file's own comment calls out `color-mix()` on the primary token rather than a hardcoded `rgba()`, since the primary is overridden per-singer at runtime.
 
 **Light/dark**: the base `:root` values are light. A `@media (prefers-color-scheme: dark)` block scoped to `:root:not([data-theme])` supplies the dark palette when the OS asks for dark *and* the user hasn't picked explicitly. `:root[data-theme="dark"]` supplies the same values for an explicit choice (no `[data-theme="light"]` block needed — the unscoped `:root` is already light, and the dark media query excludes anything with `[data-theme]` set). `js/theme.js` drives `data-theme` and persists the choice to `localStorage['kh-theme']`; an inline script in `index.html`'s `<head>` applies the stored value before first paint to avoid a flash — keep both in sync on the storage key if it ever changes.
 

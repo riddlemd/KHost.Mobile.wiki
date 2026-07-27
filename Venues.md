@@ -21,7 +21,7 @@ Open it from the header **⋮** menu → **Venues**, or **"Manage venues ›"** 
 - The venue's icon and name, with a ★ if it's a favorite.
 - How many performances you've logged there ("3 performances here") — blank if you've never sung there yet.
 - An **Active** badge on whichever venue is currently active.
-- A muted **Hidden** badge if the venue is hidden from the quick switcher (it's still fully usable — just not in that dropdown).
+- A muted **Hidden** badge if the venue is hidden from the quick switcher (it's still fully usable — not in that dropdown).
 
 A search box (placeholder **"Search venues"**) filters the list by name once you have any venues. The list itself always sorts plain A→Z — favorites and the active venue don't jump to the top, so rows never move under your finger.
 
@@ -54,7 +54,7 @@ Tap a venue in the list to open its details:
 - **"Recent performances here"** — your most recent performances at this venue, newest first, with rating and date.
 - **Edit** and **Delete venue** at the bottom.
 
-Deleting a venue does **not** touch your performance history — those performances just lose their venue tag; they aren't deleted.
+Deleting a venue does **not** touch your performance history — those performances lose their venue tag; they aren't deleted.
 
 ## Auto-detect
 
@@ -68,13 +68,13 @@ Settings → Venues has a group of controls that decide whether the app picks yo
 | **"Show distances in feet"** | Switches the radius labels between feet and meters. |
 | **"Venue history length"** | How many entries appear in "Go-to songs here" and "Recent performances here": 3, 5, or 10. |
 
-Auto-detect only considers venues that have a saved location — venues without one are never matched. It picks the closest venue within the radius; leaving every venue's range doesn't clear the active venue, it just stops changing it.
+Auto-detect only considers venues that have a saved location — venues without one are never matched. It picks the closest venue within the radius; leaving every venue's range doesn't clear the active venue, it stops changing it.
 
 **Pinning**: any manual pick — from the switcher, from the Venues list, or the detail sheet's Active toggle — pins that venue, so the periodic re-check won't override it. When at least one venue has a location and auto-detect is on, the switcher shows a small **📍 Auto / 📌 Pinned** control to flip back to automatic picking; switching to Auto re-checks your location immediately.
 
 **No venue has a location saved**: auto-detect never even checks your location until at least one venue has one, so a fresh install with no geolocated venues won't prompt for location permission at all.
 
-**Location permission denied** (or location services off, or no fix available): the app just leaves the active venue as it was — auto-detect never nags you about it. In the edit sheet, trying to capture a location under those conditions shows *"Couldn't get your location. Check that location is on and permission is granted."*
+**Location permission denied** (or location services off, or no fix available): the app leaves the active venue as it was — auto-detect never nags you about it. In the edit sheet, trying to capture a location under those conditions shows *"Couldn't get your location. Check that location is on and permission is granted."*
 
 ## KaraFun
 

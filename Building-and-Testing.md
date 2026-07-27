@@ -60,7 +60,7 @@ dotnet build KHost.Mobile.UI/KHost.Mobile.UI.csproj -f net10.0-android -t:Run \
 
 **Wireless adb: the port rotates every session.** Read the current `<ip>:<port>` live off the phone (Settings → Developer options → Wireless debugging) — it isn't stable across reconnects, so a saved value from last session won't work — then `adb connect <ip>:<port>` before targeting that serial with `-p:AdbTarget`. If `adb connect` wedges (hangs, or connects but the device never shows in `adb devices`), `adb kill-server && adb start-server` and reconnect.
 
-**Emulator: Fast Deployment ships assemblies, not `wwwroot`.** The Razor/JS/CSS assets are baked into the APK, not pushed by Fast Deployment, so a stale APK plus a fresh `-t:Run` (which only re-pushes assemblies) leaves C# calling into JS that isn't there — the WebView console shows something like `Could not find 'khArtVisibility.register'` and the Blazor circuit dies with "An unhandled error has occurred". This is easy to hit on an emulator started with `-no-snapshot-save`: a restart reverts `/data` (APK included) while the next `-t:Run` only restores assemblies, so the two drift apart. Fix: `adb uninstall khost.mobile` then redeploy with `-t:Run`. Note an uninstall re-runs the first-run tutorial, whose full-screen overlay swallows every tap until it's dismissed.
+**Emulator: Fast Deployment ships assemblies, not `wwwroot`.** The Razor/JS/CSS assets are baked into the APK, not pushed by Fast Deployment, so a stale APK plus a fresh `-t:Run` (which only re-pushes assemblies) leaves C# calling into JS that isn't there — the WebView console shows something like `Could not find 'khArtVisibility.register'` and the Blazor circuit dies with "An unhandled error has occurred". This is easy to hit on an emulator started with `-no-snapshot-save`: a restart reverts `/data` (APK included) while the next `-t:Run` only restores assemblies, so the two drift apart. Fix: `adb uninstall khost.mobile` then redeploy with `-t:Run`. An uninstall re-runs the first-run tutorial, whose full-screen overlay swallows every tap until it's dismissed.
 
 ### iOS simulator
 
@@ -137,13 +137,13 @@ Backups are the only safety net against a redeploy that reinstalls, so the newes
 
 ## `<MauiVersion>` is pinned — don't "clean it up"
 
-`KHost.Mobile.UI/KHost.Mobile.UI.csproj` pins `<MauiVersion>10.0.80</MauiVersion>`, overriding the workload's default (`10.0.20`) on purpose. `10.0.20` crashes immediately on launch on Android 16 / API 36 — a .NET 10 MAUI root-fragment regression: *"No view found for id … for fragment NavigationRootManager_ElementBasedFragment"* (dotnet/maui #35418 / #31581). If this launch crash reappears after a workload update, bump `MauiVersion` to the latest **serviced `10.0.x`** on NuGet (same feature band, newer patch) and confirm the fix with `adb logcat` for the "No view found" FATAL.
+`KHost.Mobile.UI/KHost.Mobile.UI.csproj` pins `<MauiVersion>10.0.80</MauiVersion>`, overriding the workload's default (`10.0.20`). `10.0.20` crashes immediately on launch on Android 16 / API 36 — a .NET 10 MAUI root-fragment regression: *"No view found for id … for fragment NavigationRootManager_ElementBasedFragment"* (dotnet/maui #35418 / #31581). If this launch crash reappears after a workload update, bump `MauiVersion` to the latest **serviced `10.0.x`** on NuGet (same feature band, newer patch) and confirm the fix with `adb logcat` for the "No view found" FATAL.
 
 ## Testing
 
 Two xUnit projects, both targeting plain `net10.0` — **neither needs the MAUI workload**. Each references `KHost.Mobile.Abstractions`, `.Common`, `.Infrastructure` and `.Clients` directly; none of those knows MAUI exists, so there is nothing to work around. The stores' only device dependency, the app-data path, is abstracted behind `IAppDataDirectory`; the integration project fakes it with `TempAppDataDirectory`, pointed at a real (but throwaway) temp folder.
 
-> This used to need ~56 hand-maintained `<Compile Include>` links, one per file, because the models and stores lived in the MAUI head and a `net10.0` project cannot reference a MAUI project. Pulling them out into Abstractions and Infrastructure removed that list. **If you find yourself adding a `<Compile Include>` to a test project, the type is in the wrong project** — move it down a layer instead.
+> **If you find yourself adding a `<Compile Include>` to a test project, the type is in the wrong project** — move it down a layer instead.
 
 | Suite | Command | Covers |
 |---|---|---|
@@ -173,9 +173,9 @@ Two different capture flows, for two different purposes:
 
 - **The README grid** is shot from a **physical device** by `playwright/device/shoot_docs.mjs` (plus `shoot_spelling.mjs` for the spelling-suggestion ⚠, which needs a song with a pending suggestion, so it adds and removes a misspelled one). Attach per `playwright/README.md`, then `node device/shoot_docs.mjs [name …]`. Shots land at the device's **native size — 1080 × 2400** from a Pixel 8, status/nav bars included — so re-shoot the whole grid from one device rather than mixing sources. Capture goes through `adb exec-out screencap`, **not** `page.screenshot` — CDP capture hangs on this WebView (current device heads and the emulator's older one alike); only navigation runs over CDP.
 - **Shoot the README grid in dark mode, with the active singer on the brand violet (`#7c3aed`).** Set both on the device before the first shutter — dark via the header ⋮ → 🌙 Dark mode, violet by switching to a singer using the default colour. The active singer's colour overrides `--kh-primary` across the whole chrome, so shooting under a teal or amber singer gives a grid that doesn't match the app's branding, and a set shot across two singers won't match itself. See DEVELOPMENT.md → Screenshots for the full process.
-- **The mobile-preview target size is 786 × 1704 px** — a 393 × 852 (iPhone 15/16) viewport at 2× device-pixel-ratio. This is what `App.PinToMobilePreviewViewport` pins the Mac Catalyst window to for layout preview; the docs grid no longer uses it.
+- **The mobile-preview target size is 786 × 1704 px** — a 393 × 852 (iPhone 15/16) viewport at 2× device-pixel-ratio. This is what `App.PinToMobilePreviewViewport` pins the Mac Catalyst window to for layout preview.
 
-Two traps in the docs-grid script silently photograph the wrong screen: sheets **stack** (e.g. detail → history), so close the *last* `.sheet__close`, not the first; and the venue/singer chip popovers are **not** sheets, so a sheet-close leaves them open to eat the next click. The script asserts what's on screen before every shutter for exactly this reason.
+Two traps in the docs-grid script silently photograph the wrong screen: sheets **stack** (e.g. detail → history), so close the *last* `.sheet__close`, not the first; and the venue/singer chip popovers are **not** sheets, so a sheet-close leaves them open to eat the next click. The script asserts what's on screen before every shutter.
 
 ## Gotchas
 

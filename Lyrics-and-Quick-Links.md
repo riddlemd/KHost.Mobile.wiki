@@ -14,7 +14,7 @@ Tap **View Lyrics** on a song's detail sheet to open its lyrics in their own she
 
 Once looked up, a song's lyrics are cached on the device, so reopening them later doesn't need a connection — even a "no lyrics found" result is cached, so the app won't keep re-asking about a song it already knows has none. **Enable Lyrics Caching** (Settings → Song Details — *"Keep looked-up lyrics so they reopen instantly offline."*) controls this; turn it off and every open fetches fresh instead, and nothing is saved.
 
-Clear everything cached from **Settings → Danger Zone → Clear lyrics cache (*N*)** — the button shows the live count of cached lookups and empties it in one tap. Nothing is lost for good; songs are simply looked up again the next time you view them.
+Clear everything cached from **Settings → Danger Zone → Clear lyrics cache (*N*)** — the button shows the live count of cached lookups and empties it in one tap. Nothing is lost for good; songs are looked up again the next time you view them.
 
 The whole feature is behind **Enable "Lyrics" Button** (Settings → Song Details — *"Look a song's lyrics up from LRCLIB and read them in the app."*); turn it off and View Lyrics disappears from every song's detail sheet.
 
@@ -29,7 +29,7 @@ Below Edit on a song's detail sheet:
 | 🎙 Find on KaraFun | A search of the **active venue's** KaraFun catalogue for the song | Enable "Find on KaraFun" Button |
 | More KaraFun options | A menu next to Find on KaraFun (only appears when [Tonight](Tonight) is on and the song isn't already queued) offering **Add to Tonight & Find** — adds the song to tonight's set, then opens the same KaraFun search | Same as Find on KaraFun |
 
-All three open **outside the app** — in your phone's browser, or a matching installed app (the YouTube or Spotify app, if you have it) — never inside KHost Cue itself. If nothing on the device can handle the link, it simply doesn't open; there's no error message.
+All three open **outside the app** — in your phone's browser, or a matching installed app (the YouTube or Spotify app, if you have it) — never inside KHost Cue itself. If nothing on the device can handle the link, it doesn't open; there's no error message.
 
 ## KaraFun
 

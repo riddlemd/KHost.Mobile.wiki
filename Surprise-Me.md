@@ -19,7 +19,7 @@ A roll opens a sheet labelled **"Your pick"**, showing the song as a card (title
 |---|---|
 | **Add to Tonight** | Queues the pick into tonight's set. Only shown if the Tonight tab is turned on. |
 | **Open song** | Opens the pick's own detail sheet (tapping the card does the same thing). |
-| **🎲 Reroll** | Draws again without closing the sheet. If the draw lands on the same song you just got, it rolls one more time — so a repeat is unlikely, though with a small or heavily-weighted pool it can still happen. |
+| **🎲 Reroll** | Draws again without closing the sheet. A repeat of the song you just drew is unlikely, but possible. |
 | **Options** | Opens the same rules sheet as a press-and-hold on the 🎲. |
 | ✕ / outside the sheet / swipe down | Closes it. |
 
@@ -35,13 +35,13 @@ These live under **Settings → My Songs**, right below the "Surprise me" toggle
 | **Only favourites** | Off | Sticks to songs you've starred. |
 | **Draw only from filtered songs** | On | Picks only from whatever your current search box and "More filters" sheet are showing, rather than your whole list. Turn it off to draw from everything, regardless of what's on screen. |
 
-Each of the four narrowing rules (everything except "Favour songs I sing well," which only affects weighting) is skipped **on its own** if turning it on would leave nothing left to draw from — so one overly-strict rule doesn't cancel the whole roll, it just gets quietly ignored for that draw.
+Each of the four narrowing rules (everything except "Favour songs I sing well," which only affects weighting) is skipped **on its own** if turning it on would leave nothing left to draw from — so one overly-strict rule doesn't cancel the whole roll, it gets quietly ignored for that draw.
 
 ## How the rules combine
 
 "Draw only from filtered songs" decides the starting pool — either what's currently on screen or your entire list. From there, the remaining rules narrow that pool one after another: favourites-only, then never-sung-only, then skip-sung-today, each working on what's left after the one before it. Once narrowing is done, "Favour songs I sing well" decides how the actual pick is made from what remains — see below.
 
-The one case that can leave truly nothing to pick from is "Draw only from filtered songs" combined with a search or filter that matches zero songs — since there's no fallback pool to widen out to, a roll in that state simply does nothing.
+The one case that can leave truly nothing to pick from is "Draw only from filtered songs" combined with a search or filter that matches zero songs — since there's no fallback pool to widen out to, a roll in that state does nothing.
 
 ## Even odds, or weighted?
 
@@ -54,9 +54,9 @@ The same five rules live in two places, and changing one updates the other immed
 - **Press and hold the 🎲** on My Songs, which opens a dedicated sheet with a **"🎲 Roll the dice"** button at the bottom.
 - **Settings → My Songs**, listed inline below "Enable 'Surprise me' Button."
 
-The duplication is deliberate: press-and-hold has no equivalent gesture for anyone using assistive technology, so the same controls are always reachable through Settings as well.
+Press-and-hold has no equivalent gesture for anyone using assistive technology, so the same controls are reachable through Settings as well.
 
-> Note: the press-and-hold sheet phrases two of these slightly differently on screen — "Only my favourites" (instead of "Only favourites") and "Stick to my current filters" (instead of "Draw only from filtered songs"). Same rule, same setting — just worded differently depending on where you're looking at it.
+> Note: the press-and-hold sheet phrases two of these slightly differently on screen — "Only my favourites" (instead of "Only favourites") and "Stick to my current filters" (instead of "Draw only from filtered songs"). Same rule, same setting — worded differently depending on where you're looking at it.
 
 ## See also
 

@@ -25,7 +25,7 @@ Cover art comes from the same online search that fills in genre and year — whe
 - Gated on Settings → My Songs → **Show album art on song cards** (*"Use each song's cover as its card background. Covers are cached on this device."*) — turning it off stops all cover lookups and downloads and clears art from every card.
 - Covers are fetched only for songs actually visible on screen as you scroll — not your whole list at once — so opening the app doesn't kick off hundreds of downloads.
 - Downloaded covers are cached on the device, so a cover found once doesn't need to be re-fetched every time you open the app.
-- **Danger zone → Clear album art cache** (Settings) deletes every cached cover — the button shows a live count of how many are cached. Cleared covers simply re-download the next time you view those songs; nothing about your song list is lost.
+- **Danger zone → Clear album art cache** (Settings) deletes every cached cover — the button shows a live count of how many are cached. Cleared covers re-download the next time you view those songs; nothing about your song list is lost.
 
 ## The ⚠ spelling check
 
@@ -36,7 +36,7 @@ When a lookup finds no exact match for a song, but one online result reads as a 
 
 Gated on Settings → My Songs → **Enable Song Spelling Assistant** (*"Flag a name that's one slip from the provider's spelling."*) — it's a plain on/off toggle. Turning it off only stops the ⚠ hint; auto-fill still looks up genre, year and cover art as usual.
 
-**When it won't catch a typo:** the check needs at least one of title or artist to be spelled *exactly* right, so it has something solid to anchor the correction to. If both are off — for example a badly truncated title alongside a misspelled artist — nothing gets flagged, because there's no reliable way to tell that from a genuinely different song. A near-miss also has to be a small slip (a couple of characters at most, and not on a very short word) — a title that's simply shortened, like "Dear Maria" for "Dear Maria, Count Me In," is too different from the full title to be offered as a correction, even though it's clearly the same song.
+**When it won't catch a typo:** the check needs at least one of title or artist to be spelled *exactly* right, so it has something solid to anchor the correction to. If both are off — for example a badly truncated title alongside a misspelled artist — nothing gets flagged, because there's no reliable way to tell that from a genuinely different song. A near-miss also has to be a small slip (a couple of characters at most, and not on a very short word) — a title that's shortened, like "Dear Maria" for "Dear Maria, Count Me In," is too different from the full title to be offered as a correction, even though it's the same song.
 
 ## Privacy
 

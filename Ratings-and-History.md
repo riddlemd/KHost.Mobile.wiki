@@ -37,8 +37,8 @@ A performance gets logged from two places:
 
 With **Enable Performance Rating** on (Settings → Singing & Ratings — *"Ask 'how did it go?' when you log one. Off still logs it, and takes a note."*), both routes open the same sheet: **"How did it go?"**, subtitled with the song's name and "· just now". Tap a star, optionally add a note, then **Save** — or **Skip — just log that I sang it** if you don't want to rate it. Pulling the sheet down also logs it unrated, the same as Skip; only the ✕ or tapping outside the sheet backs out without logging anything.
 
-With the setting **off**, logging still happens, just without the rating step:
-- From **My Songs**, the same sheet opens but retitled **"Have any notes?"** — no stars, just an optional note field and Save.
+With the setting **off**, logging still happens, without the rating step:
+- From **My Songs**, the same sheet opens but retitled **"Have any notes?"** — no stars, an optional note field and Save.
 - From **Tonight**, checking the song off logs it immediately with no prompt at all.
 
 Either way, the performance is stamped with today's date, your note (if any), and whichever venue you're currently checked into (see [Venue attribution](#venue-attribution) below).
@@ -57,7 +57,7 @@ Removing the very last performance leaves the sheet open rather than closing it,
 
 ## Why the star doesn't match your ratings
 
-The star on a song's card, its detail sheet, and its history sheet is **not** a plain average of what you rated it. It's a confidence-weighted blend: a song's own average is pulled toward the whole list's average, and the pull gets weaker the more times you've actually rated that song. A single lucky 5★ doesn't outrank a solid, many-times-sung streak — but a genuinely strong song with only one or two ratings still isn't punished forever, it just needs a bit more history before it's fully trusted.
+The star on a song's card, its detail sheet, and its history sheet is **not** a plain average of what you rated it. It's a confidence-weighted blend: a song's own average is pulled toward the whole list's average, and the pull gets weaker the more times you've actually rated that song. A single lucky 5★ doesn't outrank a solid, many-times-sung streak — but a genuinely strong song with only one or two ratings still isn't punished forever, it needs a bit more history before it's fully trusted.
 
 ```
 star = (n · avg + m · C) / (n + m)

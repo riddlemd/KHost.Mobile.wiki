@@ -4,7 +4,7 @@ KHost Cue is local/offline-only: every list, cache, and setting lives in the app
 
 ## The local-store pattern
 
-Every JSON-backed store derives from **`JsonFileStore<TItem, TCache>`** (`KHost.Mobile.Infrastructure/Services/JsonFileStore.cs`), which owns the machinery each store used to hand-roll:
+Every JSON-backed store derives from **`JsonFileStore<TItem, TCache>`** (`KHost.Mobile.Infrastructure/Services/JsonFileStore.cs`), which owns:
 
 - The `Gate` (a `SemaphoreSlim(1, 1)`) that serializes every public method.
 - The in-memory cache, and the rule that `LoadAsync`/`SaveAsync` **assume the caller already holds the gate**.
@@ -57,7 +57,7 @@ Three optional overrides cover the stores that differ:
 | `OnLoadedAsync` | `JsonFileSongListStore` | A one-time on-disk migration; returning true has the migrated list written straight back. |
 | `Project` / `Flatten` | `JsonFileLyricsCache` | Its in-memory shape is a `Dictionary` keyed by title+artist while the file is a flat array — the only store whose cache isn't the list. It derives from the two-parameter `JsonFileStore<TItem, TCache>`. |
 
-**The per-singer write rule is enforced by the base**, not by each store remembering it: `LoadAsync` records the key it read under, and `SaveAsync` writes to *that* key's path — never a freshly re-read active-singer id. A singer switch landing between a load and its write therefore cannot put one singer's songs into another singer's file.
+**The per-singer write rule is enforced by the base**: `LoadAsync` records the key it read under, and `SaveAsync` writes to *that* key's path — never a freshly re-read active-singer id. A singer switch landing between a load and its write cannot put one singer's songs into another singer's file.
 
 Plus the source-gen context (see [Serialization](#serialization)) and a `builder.Services.AddSingleton<IFooStore, JsonFileFooStore>();` line in `MauiProgram.cs`.
 
@@ -88,7 +88,7 @@ Import/Export (`KHost.Mobile.UI/Components/Pages/ImportExport.razor`, `KHost.Mob
 | Legacy songs-only file (**import only** — a bare array from an old export; the codec has no matching serializer, since the app now always exports the `SingerProfile` shape above) | bare `List<SongListItem>` | `SingerProfileCodec.ParseLegacySongs` | `SongListJsonContext` |
 | Venues export | bare `List<Venue>` | `SerializeVenues`/`ParseVenues` | `VenueJsonContext` |
 
-`SingerProfile` deliberately excludes the Tonight set (on-the-night, device-local), Venues (shared, exported separately) and Settings — a profile import/export moves *identity + wishlist* only.
+`SingerProfile` excludes the Tonight set (on-the-night, device-local), Venues (shared, exported separately) and Settings — a profile import/export moves *identity + wishlist* only.
 
 ## Per-singer namespacing
 
@@ -155,7 +155,7 @@ public static async Task WriteAsync(string path, Func<Stream, Task> writeContent
 }
 ```
 
-The `.tmp` file **must** sit in the same directory as the target so the final `File.Move` is a same-volume rename (atomic on every platform shipped) rather than a cross-volume copy. This prevents the failure mode where an app kill or power loss interrupts a **direct overwrite** mid-write: the load path treats a truncated/corrupt file as "start empty" (see the pattern above), so a non-atomic write could silently lose the whole list. With `AtomicFile`, the previous good file survives any interruption — the rename either completes (new data) or never happens (old data intact).
+The `.tmp` file **must** sit in the same directory as the target so `File.Move` is a same-volume atomic rename, not a cross-volume copy. An app kill or power loss mid-write leaves only the `.tmp` file — the rename either completes (new data) or never happens (old data intact), so the previous good file always survives.
 
 `AtomicFile.Quarantine(path)` is the complementary half: when a file fails to *parse* on load, it's moved aside to `<file>.corrupt` rather than left in place to be silently clobbered by the next successful save — preserving the bad bytes for manual recovery. Best-effort (returns `false` on a locked/vanished file); the caller starts empty either way.
 
@@ -171,7 +171,7 @@ Every persisted type goes through a `System.Text.Json` **source-generation** con
 
 ## Settings storage
 
-`Services/IAppSettings.cs` + `Services/MauiAppSettings.cs` back every toggle and tunable (auto-fill, YouTube/Spotify/lyrics links, Tonight, Surprise, per-performance rating, update checks, undo window, launch destination, rating weighting, venue detection radius/history, spelling-suggestion level, catalogue region, import lookup delay, haptics, 12/24-hour time, etc.) via MAUI `Preferences` — a flat, synchronous key/value store, **not** the JSON-file mechanism above. Every property is `Preferences.Default.Get(key, defaultValue)` / `.Set(key, value)`, string-keyed (`"settings.autofill_metadata"`, …), with the default chosen to reproduce the pre-settings hardcoded constant so a fresh install is unchanged.
+`Services/IAppSettings.cs` + `Services/MauiAppSettings.cs` back every toggle and tunable (auto-fill, YouTube/Spotify/lyrics links, Tonight, Surprise, per-performance rating, update checks, undo window, launch destination, rating weighting, venue detection radius/history, spelling-suggestion level, catalogue region, import lookup delay, haptics, 12/24-hour time, etc.) via MAUI `Preferences` — a flat, synchronous key/value store, **not** the JSON-file mechanism above. Every property is `Preferences.Default.Get(key, defaultValue)` / `.Set(key, value)`, string-keyed (`"settings.autofill_metadata"`, …), with each default matching the hardcoded value it stands in for, so a fresh install is unchanged.
 
 Consequences of that separate storage mechanism:
 
@@ -187,10 +187,10 @@ Consequences of that separate storage mechanism:
 **Album art is two layers**, not one:
 
 - **`Services/AlbumArtCache.cs`** (`IAlbumArtCache`, registered **singleton**) is the disk layer: each cover is a raw image file under `album-art/`, named by the SHA-256 hex hash of its source URL (no in-memory copy — a repeat request just re-opens the cheap on-disk file). `ClearAsync` deletes every file in the folder (Settings' "Clear album art"); `CountAsync` walks the folder
-  - Covers are written through `AtomicFile` (a `.tmp` sibling, then an atomic rename), the same as the JSON stores — and the reason is sharper here. "Is it cached?" is `File.Exists`, so a write torn by an app kill would leave a truncated image that counts as a cache **hit forever**: the card renders broken and never re-downloads. A failed atomic write never reaches the rename, so no target file exists and the next request fetches it again. (The read path also skips a 0-byte file — that guard predates the fix and still covers covers written before it.)
+  - Covers are written through `AtomicFile` (a `.tmp` sibling, then an atomic rename), the same as the JSON stores. "Is it cached?" is `File.Exists`, so a write torn by an app kill would leave a truncated image that counts as a cache **hit forever**: the card renders broken and never re-downloads. A failed atomic write never reaches the rename, so no target file exists and the next request fetches it again. The read path also treats a 0-byte file as not cached.
 - **`Services/AlbumArtService.cs`** (`IAlbumArtService`, registered **scoped** — it talks to the WebView through `IJSRuntime`, itself scoped per Blazor Hybrid WebView) is the in-memory layer on top: it owns a song-id → `blob:` object-URL map internally, but the UI never reads a URI directly — it calls the public `ViewFor(song)`, which returns an `AlbumArtView` (a ready `--kh-card-art: url('…')` CSS declaration, a `Loading` flag, or `AlbumArtView.None`) and, by asking, kicks off discovery/download/caching for a cover that isn't ready yet. (The private `UriFor(song)` helper behind `ViewFor` is what actually reads/populates that URL map.) This map is **not persisted** — it's rebuilt from the disk cache (or a fresh network lookup) as the UI re-requests covers, and is held until a singer switch, an edit, or a cache clear.
 
-**The in-memory map is capped today, and only safely because it's viewport-aware.** An earlier attempt at a cap thrashed on-device — My Songs keeps every scrolled-past card in the DOM and re-requests its cover on every render, so any cap keyed off the *rendered* card count evicted a cover the very next render immediately re-requested, forever. That's fixed: `wwwroot/js/art-visibility.js` runs one `IntersectionObserver` over every element carrying `data-art-song` and reports the on-screen set to `AlbumArtService.SetVisibleAsync`/`VisibleArtChanged`, and nothing currently visible is ever evicted. Off-screen covers get `OffScreenCovers` (40) worth of headroom for scrolling back before `EvictOffScreenAsync` drops the longest-gone first. See `DEVELOPMENT.md` → Design notes for the full rationale.
+**The in-memory map is capped, viewport-aware rather than keyed on the rendered card count** — My Songs keeps every scrolled-past card in the DOM and re-requests its cover on every render, so a cap keyed off rendered count would evict a cover and have the very next render immediately re-request it, forever. `wwwroot/js/art-visibility.js` runs one `IntersectionObserver` over every element carrying `data-art-song` and reports the on-screen set to `AlbumArtService.SetVisibleAsync`/`VisibleArtChanged`; nothing currently visible is ever evicted. Off-screen covers get `OffScreenCovers` (40) worth of headroom for scrolling back before `EvictOffScreenAsync` drops the longest-gone first. See `DEVELOPMENT.md` → Design notes for more.
 
 ## On-device paths per platform
 

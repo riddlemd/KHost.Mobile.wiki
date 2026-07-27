@@ -1,6 +1,6 @@
 # Tonight
 
-Tonight is the on-deck set list for right now — an ordered, checkable queue of songs you build for tonight's turn at the mic. It's kept separate from your [My Songs](My-Songs) wishlist so a song you already sang at some earlier show doesn't show as "done" here — each night's set starts fresh, even for a song you've sung a hundred times before.
+Tonight is the on-deck set list for right now — an ordered, checkable queue of songs you build for tonight's turn at the mic. It's kept separate from your [My Songs](My-Songs) wishlist so a song you already sang at some earlier show doesn't show as "done" here — each night's set starts fresh.
 
 ## Getting started
 
@@ -9,7 +9,7 @@ Before you've added anything, Tonight shows:
 > **Nothing queued yet**
 > Pick songs from My Songs and tap "Add to tonight" on a card to line up your set.
 
-That's the small icon button in the top corner of each My Songs card — stacked lines, tooltipped **"Add to tonight"**. (The 🎤 above it is just decoration, matching the Tonight tab's icon in the bottom bar.) Tap **Browse My Songs** on this empty screen to jump straight there.
+That's the small icon button in the top corner of each My Songs card — stacked lines, tooltipped **"Add to tonight"**. (The 🎤 above it is decoration, matching the Tonight tab's icon in the bottom bar.) Tap **Browse My Songs** on this empty screen to jump straight there.
 
 ## Adding songs
 
