@@ -6,7 +6,7 @@ KHost Cue is a personal, on-device karaoke wishlist and set list for tonight. Th
 
 - **Your list, on your phone.** Keep songs you want to sing, track how each performance went, and build a set for tonight.
 - **No account, no login.** There's nothing to sign up for. If more than one person sings from the same phone, each of them gets their own list as a separate [Singer](Singers) — switching is a tap on the header avatar, no password involved.
-- **Nothing leaves the device.** KHost Cue doesn't talk to a server. It doesn't connect to a venue's karaoke system, and it can't (yet) put you in a live queue — that's on the roadmap, not here today.
+- **Nothing leaves the device.** KHost Cue doesn't talk to a server, and it doesn't connect to a venue's karaoke system — it's your own private songbook.
 
 ## Installing
 

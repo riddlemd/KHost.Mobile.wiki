@@ -10,7 +10,7 @@ This shape was chosen so the UI (`Components/`), local stores (`Services/`), and
 
 - **C# in-process** — everything under `Components/`, `Services/`, `Models/`: runs on the same runtime as the native shell, no serialization boundary.
 - **JS interop** — `wwwroot/js/*.js`, one module per feature (`swipe.js`, `album-art.js`, `insets.js`, `theme.js`, `sheet.js`, …), for things only the DOM/WebView can do: gesture recognition, `IntersectionObserver`-driven visibility, `blob:` object URLs, CSS variable pushes. Bound once via `window.kh<Feature>.register(...)`; C#↔JS round-trips use `DotNetObjectReference` + `[JSInvokable]` (see [Conventions](Conventions) → Blazor component pattern).
-- **No HTTP to a first-party server** — the app is local/offline only today (see the Roadmap note in [Roadmap](Roadmap)). The only outbound HTTP is to third-party keyless APIs (iTunes, Deezer, LRCLIB, GitHub Releases, the Spotify/YouTube Music public embed/playlist endpoints) via `KHost.Mobile.Clients`.
+- **No HTTP to a first-party server** — the app is local/offline only. The only outbound HTTP is to third-party keyless APIs (iTunes, Deezer, LRCLIB, GitHub Releases, the Spotify/YouTube Music public embed/playlist endpoints) via `KHost.Mobile.Clients`.
 
 ## The two projects
 
@@ -20,8 +20,6 @@ This shape was chosen so the UI (`Components/`), local stores (`Services/`), and
 | `KHost.Mobile.Clients` | Standalone client library — the outward-facing lookups: playlist import (`Spotify/`, `YouTubeMusic/`), iTunes metadata (`Enrichment/`), Deezer cover-art/spelling fallback (`Deezer/`), LRCLIB lyrics (`Lyrics/`), GitHub-Releases update check (`Updates/`). | **Zero package references, MAUI-free, pure BCL.** No `ILogger`, no MAUI types. |
 
 The rule the boundary enforces: **`KHost.Mobile.Clients` must stay a plain `net10.0` library a platform head can consume, never the reverse.** A base `net10.0` library can be referenced from a MAUI head; a MAUI project can never be referenced back down into a plain-BCL one. This is also why logging lives only in `KHost.Mobile` (see Layering rules below) and why `HttpClient` is injected into the Clients types rather than `new`'d there — base address, headers, and the logging handler are all configured at the DI registration site in `MauiProgram.cs`, not inside the library.
-
-This same `net10.0`-with-zero-references shape is why the (currently removed) `KHost.Contracts` package from `KHost.Online` will be consumable from here when the online slice lands — see [Roadmap](Roadmap).
 
 ## Target frameworks
 
@@ -81,7 +79,7 @@ Every row below is registered in `KHost.Mobile/MauiProgram.cs`. All local stores
 
 ## Layering rules
 
-- **Interface-first local stores.** Every local store (`ISongListStore`, `ITonightStore`, `IVenueStore`, `ISingerStore`, `ILyricsCache`) is bound to a JSON-file implementation today, with UI code depending only on the interface. This is deliberate groundwork for the [Roadmap](Roadmap): when the online slice lands, a server-backed implementation can be swapped in behind the same interface with **no UI change**.
+- **Interface-first local stores.** Every local store (`ISongListStore`, `ITonightStore`, `IVenueStore`, `ISingerStore`, `ILyricsCache`) is bound to a JSON-file implementation, with UI code depending only on the interface — pages never name a concrete store type.
 - **Logging only in the MAUI head.** `ILogger<T>` is injected via primary constructor throughout `KHost.Mobile`; `KHost.Mobile.Clients` never references `Microsoft.Extensions.Logging` — it stays pure BCL so it can be published as a headless NuGet package later. Providers are `#if DEBUG`-gated in `MauiProgram.cs` (Debug → Android logcat via `AndroidLogcatLoggerProvider`, `KHost.Mobile/Platforms/Android/AndroidLogcatLoggerProvider.cs`; Release stays quiet).
 - **`LoggingHttpMessageHandler` chains onto every typed HTTP client** (`KHost.Mobile/Diagnostics/`), registered once as `AddTransient<LoggingHttpMessageHandler>()` and attached via `.AddHttpMessageHandler<LoggingHttpMessageHandler>()` on each `AddHttpClient<...>()` call in `MauiProgram.cs`. It's the one seam that captures what the **native** platform HTTP stack actually sent and received on-device (WinHTTP / NSURLSession / Android's HTTP stack differ from what .NET's abstractions show you) — useful for diagnosing a lookup that "should" have matched but didn't.
 
@@ -167,4 +165,3 @@ The QR scanner (`IQrScanner`) is conditionally compiled rather than platform-fol
 - [External services](Clients-Library) — the `KHost.Mobile.Clients` lookups in detail (iTunes, Deezer, LRCLIB, GitHub, playlist import).
 - [Building & testing](Building-and-Testing) — build commands per head, workload gotchas, test suites.
 - [Conventions](Conventions) — code style, async/logging patterns, the store/client-backend/Blazor-component templates.
-- [Roadmap](Roadmap) — the deferred KHost.Online integration and what changes when it lands.

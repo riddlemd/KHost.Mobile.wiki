@@ -1,12 +1,11 @@
 # External services (`KHost.Mobile.Clients`)
 
-`KHost.Mobile.Clients` is the standalone library for every outward-facing lookup the app makes: playlist import, metadata auto-fill, cover-art/spelling fallback, lyrics, and the update check. It has no MAUI dependency and is deliberately built to the same shape the future server client will use, so this page is the reference for that shape as much as for any one feature.
+`KHost.Mobile.Clients` is the standalone library for every outward-facing lookup the app makes: playlist import, metadata auto-fill, cover-art/spelling fallback, lyrics, and the update check. It has no MAUI dependency, and every feature follows one deliberate shape — this page is the reference for that shape as much as for any one feature.
 
 ## The library's contract
 
 - **`net10.0`, zero package references, no MAUI, no `Microsoft.Extensions.Logging`.** Pure BCL (`System.Net.Http`, `System.Text.Json`, `System.Text.RegularExpressions`).
 - **Why**: a platform MAUI head can reference a plain `net10.0` library, but a base library can never reference back down into a MAUI head. Keeping the boundary one-directional is also what lets `HttpClient` be *injected* into every client type instead of `new`'d — base address, default headers, and logging are all configured at the DI registration site in `KHost.Mobile/MauiProgram.cs`, not inside the library.
-- **The seam a future server client slots into.** When the [Roadmap](Roadmap)'s online slice lands, `KHost.Mobile.Clients` gains a typed HTTP + `HubConnection` client for `KHost.Online` and re-takes a `KHost.Contracts` reference — it follows the exact same per-feature pattern documented below.
 - See [Architecture](Architecture) for how this library sits in the overall layering, and [Conventions](Conventions) for the house style these patterns are drawn from (`AGENTS.md` → "Pattern: client backend").
 
 ## The per-feature pattern
@@ -126,7 +125,7 @@ repos/riddlemd/KHost.Mobile/releases?per_page=20
 
 - Newest ~20 releases (already newest-first) is enough to find the highest version.
 - `GitHubReleaseParser.ParseNewest` skips `draft` releases but **keeps pre-releases** (every current build is a preview). It re-derives the max by parsing each `tag_name` into a `System.Version` (`TryParseVersion` strips a leading `v`/`V` and any `-prerelease`/`+build` suffix) rather than trusting the feed's declared order.
-- **Never throws** — a network/HTTP failure or empty/unparseable feed all return `null` ("nothing new"), matching the update check's best-effort nature (see [Roadmap](Roadmap) is not relevant here; this is documented in-app under Settings → update checks).
+- **Never throws** — a network/HTTP failure or empty/unparseable feed all return `null` ("nothing new"), matching the update check's best-effort nature; the user-facing switch is Settings → *"Enable Update Notifications"*.
 
 ## `Matching/` — shared suggestion algorithm
 

@@ -1,6 +1,6 @@
 # Data Storage
 
-KHost Cue is local/offline-only today: every list, cache, and setting lives in the app's private on-device storage behind a small set of interfaces, so a future server-sync implementation can drop in without touching the UI. This page documents the storage pattern, the exact files on disk, and how to add a new persisted type safely.
+KHost Cue is local/offline-only: every list, cache, and setting lives in the app's private on-device storage behind a small set of interfaces. This page documents the storage pattern, the exact files on disk, and how to add a new persisted type safely.
 
 ## The local-store pattern
 

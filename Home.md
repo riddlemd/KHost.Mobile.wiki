@@ -2,7 +2,7 @@
 
 **You're on cue.** KHost Cue is a singer/patron companion app for [KHost](https://github.com/riddlemd/KHost) — a personal karaoke wishlist, an on-deck set list for tonight, and a performance history, all kept **on your device**.
 
-It runs on **iOS and Android**, is built with **.NET 10 MAUI Blazor Hybrid**, and today is **entirely local**: no account, no login, no server of its own.
+It runs on **iOS and Android**, is built with **.NET 10 MAUI Blazor Hybrid**, and is **entirely local**: no account, no login, no server of its own.
 
 ## Start here
 
@@ -32,7 +32,6 @@ It runs on **iOS and Android**, is built with **.NET 10 MAUI Blazor Hybrid**, an
 | iTunes, Deezer, LRCLIB, Spotify, YouTube Music, GitHub | [External services](Clients-Library) |
 | Clone → build → deploy → test | [Building & testing](Building-and-Testing) |
 | House style and the PR checklist | [Coding conventions & contributing](Conventions) |
-| The deferred online slice | [Roadmap & cross-repo topology](Roadmap) |
 
 ## What it does
 

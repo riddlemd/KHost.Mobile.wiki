@@ -22,4 +22,3 @@
 - [External services](Clients-Library)
 - [Building & testing](Building-and-Testing)
 - [Conventions](Conventions)
-- [Roadmap](Roadmap)

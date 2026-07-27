@@ -8,7 +8,7 @@ KHost Cue is local/offline-only today: there's no KHost Cue account, no login, a
 |---|---|
 | No account, no login | Confirmed. Switching who's singing (see [Singers](Singers)) is a local, PIN-less profile picker on the device — not an account of any kind. |
 | No analytics, no crash reporting, no telemetry | Confirmed. The app includes no analytics, crash-reporting, or telemetry component of any kind — nothing on this device reports usage or errors anywhere. |
-| No server run by this app | Confirmed today. Every outside connection below goes to a third-party service (iTunes, Deezer, LRCLIB, Spotify, YouTube Music, GitHub) — none of them operated by KHost Cue. A future online mode is planned but not built; see the note at the bottom of this page. |
+| No server run by this app | Confirmed. Every outside connection below goes to a third-party service (iTunes, Deezer, LRCLIB, Spotify, YouTube Music, GitHub) — none of them operated by KHost Cue. |
 | Every outside request is keyless | Confirmed. Nothing below requires or sends an account, API key, or access token — see the table for exactly what each one does send. |
 
 ## Outside services the app can contact
@@ -86,10 +86,6 @@ Import & Export's Spotify/YouTube Music playlist import has no dedicated toggle 
 
 A version of the app built for development can write local diagnostic logs (which requests it made, how they went) to the device for troubleshooting. This never happens in a normal release build of the app, and even when it does happen, those logs stay on the device — nothing is ever transmitted off it.
 
-## Looking ahead
-
-**This page describes the app as it is today.** A future online mode — joining a venue, searching a shared song library, and requesting songs into a live queue — is planned but not yet built. When it lands, this app will gain its first connection to a server it operates, and this page will need a rewrite to cover it. See [Roadmap](Roadmap) for what's planned.
-
 ## See also
 
 - [Settings reference](Settings-Reference) — every toggle named above, in full
@@ -97,4 +93,3 @@ A version of the app built for development can write local diagnostic logs (whic
 - [Lyrics & quick links](Lyrics-and-Quick-Links) — LRCLIB and the YouTube/Spotify/KaraFun buttons
 - [Venues](Venues) — location auto-detect and the KaraFun QR scan flow
 - [Import & export](Import-and-Export) — the Spotify/YouTube Music playlist import, and exporting/importing your own data
-- [Roadmap](Roadmap) — the planned online mode
