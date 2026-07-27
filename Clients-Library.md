@@ -1,0 +1,268 @@
+# External services (`KHost.Mobile.Clients`)
+
+`KHost.Mobile.Clients` is the standalone library for every outward-facing lookup the app makes: playlist import, metadata auto-fill, cover-art/spelling fallback, lyrics, and the update check. It has no MAUI dependency and is deliberately built to the same shape the future server client will use, so this page is the reference for that shape as much as for any one feature.
+
+## The library's contract
+
+- **`net10.0`, zero package references, no MAUI, no `Microsoft.Extensions.Logging`.** Pure BCL (`System.Net.Http`, `System.Text.Json`, `System.Text.RegularExpressions`).
+- **Why**: a platform MAUI head can reference a plain `net10.0` library, but a base library can never reference back down into a MAUI head. Keeping the boundary one-directional is also what lets `HttpClient` be *injected* into every client type instead of `new`'d — base address, default headers, and logging are all configured at the DI registration site in `KHost.Mobile/MauiProgram.cs`, not inside the library.
+- **The seam a future server client slots into.** When the [Roadmap](Roadmap)'s online slice lands, `KHost.Mobile.Clients` gains a typed HTTP + `HubConnection` client for `KHost.Online` and re-takes a `KHost.Contracts` reference — it follows the exact same per-feature pattern documented below.
+- See [Architecture](Architecture) for how this library sits in the overall layering, and [Conventions](Conventions) for the house style these patterns are drawn from (`AGENTS.md` → "Pattern: client backend").
+
+## The per-feature pattern
+
+One folder = one namespace = one feature (`Enrichment/`, `Deezer/`, `Lyrics/`, `Spotify/`, `YouTubeMusic/`, `Updates/`, plus the shared `Matching/` and `Json/`). Every feature follows the same four-piece shape:
+
+| Piece | Role |
+|---|---|
+| `IFoo` interface | The public contract; `<summary>` documents what "no result" vs. an exception means. |
+| `Foo` implementation | `HttpClient` injected via primary constructor (never `new`'d). Does HTTP + status-code error mapping only — no parsing logic. |
+| `FooParser` (static) | "Pure — no network." Turns a response string into the DTO. Manual `JsonDocument` traversal — no reflection serializer (that's the host's convention, `System.Text.Json` source-gen, not the client's). |
+| `FooException` | One `sealed class FooException(string message, Exception? inner = null) : Exception(message, inner)` per feature, message written to be shown directly in the UI. |
+
+Registered as a typed client in `MauiProgram.cs`: `builder.Services.AddHttpClient<IFoo, Foo>(...).AddHttpMessageHandler<LoggingHttpMessageHandler>()`.
+
+## Service table
+
+| Feature | Interface | Implementation | Upstream endpoint | Auth | Returns | Exception |
+|---|---|---|---|---|---|---|
+| Metadata auto-fill | `ITrackMetadataLookup` | `Enrichment/ITunesTrackMetadataLookup.cs` | `itunes.apple.com/search` | Keyless, rate-limited (~20 req/min) | `TrackLookupResult` (a `TrackMetadata` match, a `TrackSuggestion`, or neither) | `MetadataLookupException` |
+| Cover-art fallback | `ICoverArtLookup` | `Deezer/DeezerCoverArtLookup.cs` | `api.deezer.com/search` | Keyless, ~50 req/5s per IP | `string?` (an absolute cover URL, or null) | `DeezerCoverArtException` |
+| Spelling-suggestion fallback | `ISpellingSuggestionLookup` | `Deezer/DeezerSpellingSuggestionLookup.cs` | `api.deezer.com/search` | Keyless, ~50 req/5s per IP | `TrackSuggestion?` | *(never throws — see below)* |
+| Lyrics | `ILyricsClient` | `Lyrics/LrcLibLyricsClient.cs` | `lrclib.net/api/search` | Keyless | `LyricsResult?` | `LyricsLookupException` |
+| Spotify playlist import | `ISpotifyImportService` | `Spotify/SpotifyImportService.cs` | `open.spotify.com/embed/playlist/{id}` | Keyless (public embed page) | `SpotifyPlaylistImport` | `SpotifyImportException` |
+| YouTube Music playlist import | `IYouTubeMusicImportService` | `YouTubeMusic/YouTubeMusicImportService.cs` | `music.youtube.com/playlist?list={id}` | Keyless (public page) | `YouTubeMusicPlaylistImport` | `YouTubeMusicImportException` |
+| Update check | `IUpdateClient` | `Updates/GitHubReleaseClient.cs` | `api.github.com/repos/riddlemd/KHost.Mobile/releases` | Keyless (anonymous GitHub REST API) | `ReleaseInfo?` | *(never throws — degrades to `null`)* |
+
+## iTunes (`Enrichment/`)
+
+`ITunesTrackMetadataLookup.LookupAsync(title, artist)` builds:
+
+```
+https://itunes.apple.com/search?term={artist} {title}&entity=song&limit=25&country={region}
+```
+
+- `term` is built from `TrackTextNormalizer.Normalize`-d text, not the raw string — iTunes' typo tolerance breaks on punctuation (`"All Time Low Dear Maria, Count Me Inn"` returns nothing; the same query without the comma finds it). The parser re-verifies every candidate against the raw title/artist regardless, so this is safe.
+- `limit=25`, **not the top hit**: iTunes ranks by popularity, so a cover can outrank the real recording.
+- `country` comes from `ILookupOptions.CatalogueRegion` (default `US`) — it decides which catalogue answers at all; a local-language artist can simply be absent from another region's catalogue.
+- `ITunesResponseParser.ParseBestMatch` walks `results[]` and only trusts a row where **both** `trackName` and `artistName` normalize-equal the request — a right-title/wrong-artist cover (or vice versa) is rejected. First such row wins; `releaseDate` (`"2004-06-08T07:00:00Z"`) is sliced to its leading 4 digits for `Year`, and `artworkUrl100` is rewritten to `artworkUrl300` (the dimensions are just path text) to serve a sharper image without inflating the base64-encoded cache.
+- No exact match → falls through to `TrackSuggestionFinder.Best` for a near-miss suggestion (see Matching below).
+- HTTP 403 or 429 → `MetadataLookupException("Lookups are rate-limited right now — wait a moment and try again.")`.
+
+## Deezer cover art (`Deezer/DeezerCoverArtLookup.cs`)
+
+Fallback consulted **only when iTunes returns no cover** — its field-scoped query surfaces album deep cuts iTunes' popularity ranking misses.
+
+```
+https://api.deezer.com/search?q=artist:"{artist}" track:"{title}"&limit=10
+```
+
+- The quotes keep a multi-word title/artist together in Deezer's field-scoped syntax.
+- **Art only.** Deezer's `release_date` is the *digital-availability* date, not the original release, so year/genre always stay with iTunes; `SongListItem.ArtworkLookedUp` gates re-lookup.
+- `DeezerCoverArtParser` requires both `title` and `artist.name` to match. Artist matching goes through `DeezerArtistMatcher` (see below), not plain equality — it accepts real-world variants like `"White Stripes"` vs `"The White Stripes"`.
+- Deezer signals quota/other faults as a **200 response with an `"error"` object**, not an HTTP status — the parser checks for that key first and treats it as "no cover", same as a genuine miss.
+- Picks the first available field from `cover_big` → `cover_xl` → `cover_medium` → `cover_small` → `cover` (500×500 is "sharp enough without bloating the cached image").
+- HTTP 429 → `DeezerCoverArtException("Deezer cover-art lookups are rate-limited right now.")`.
+
+### `DeezerArtistMatcher` (internal, shared by cover-art and spelling parsing)
+
+Tokenizes both artist strings (lowercased, accent-stripped via `TrackTextNormalizer.Normalize`, then splits on spaces and drops the stop-words `the`/`and`/`a`), and accepts:
+- an exact token-set match, or
+- a **subset** match either direction, **as long as the shorter side has ≥2 meaningful tokens** — that admits `"Hall & Oates"` ⊆ `"Daryl Hall & John Oates"` while rejecting a single-token coincidence (`"Prince"` ⊄ `"Prince Royce"`) or a same-first-name mismatch (`"Bo Burnham"` vs `"Bo Hazard"`).
+
+## Deezer spelling suggestion (`Deezer/DeezerSpellingSuggestionLookup.cs`)
+
+Fallback consulted **only when iTunes offered neither a match nor its own suggestion**.
+
+```
+https://api.deezer.com/search?q={artist} {title}&limit=10
+```
+
+- **Deliberately plain free-text**, not the field-scoped `artist:"…" track:"…"` form the cover-art lookup uses. Measured against the live API, the field-scoped query is exact-only (a typo returns zero results), while plain free-text is typo-tolerant (`"Radiohead Creap"` → `"Creep — Radiohead"`). That's why this is a separate HTTP call rather than a second reading of the cover-art response.
+- **Never throws.** `SuggestAsync` catches `HttpRequestException`/`TaskCanceledException` and returns `null` (after `ThrowIfCancellationRequested()` for a genuine caller cancel) — this is a hint, so a rate limit, a network blip, or an unusable payload all degrade silently rather than surfacing to the caller. (`IUpdateClient` is the library's other "never throws" contract — see below.)
+- Parsing reuses `DeezerArtistMatcher.Matches` as the suggestion path's artist-variant tolerance, so a band-name variant anchors a match instead of being reported as a misspelling.
+
+## LRCLIB lyrics (`Lyrics/LrcLibLyricsClient.cs`)
+
+Base address (`https://lrclib.net/`) and the fair-use-required `User-Agent` are set once at DI registration in `MauiProgram.cs`, not in the library:
+
+```
+api/search?q={artist} {title}
+```
+
+- `LrcLibResponseParser.ParseFirst` takes the **first record that actually carries lyrics** (`plainLyrics` non-blank) or is flagged `instrumental` — not just the first hit outright — so a metadata-only row doesn't win over a later one with a real lyrics body. If nothing in the response carries lyrics, it falls back to the first result anyway (matched title/artist shown, no body).
+- `SyncedLyrics` (time-synced LRC) is parsed onto `LyricsResult` but unused today — kept for a possible future synced view.
+- HTTP 404 → `null`, "no match", not an error (the response is disposed either way to release the pooled connection). HTTP 429 → `LyricsLookupException("Lyrics lookups are rate-limited right now — wait a moment and try again.")`.
+- See [Lyrics & quick links](Lyrics-and-Quick-Links) for the on-device caching layer (`ILyricsCache`) that sits in front of this client in the host.
+
+## Spotify playlist import (`Spotify/`)
+
+Backend: the **public embed page**, not an authenticated API — `open.spotify.com/embed/playlist/{id}`, which renders its tracklist server-side and serves a stripped page to non-browser clients. Every request sets a normal desktop-Chrome `User-Agent` per-request (`SpotifyImportService.BrowserUserAgent`), so the injected `HttpClient` itself needs no special configuration.
+
+- `SpotifyPlaylistUrl.TryParseId` accepts a web URL (`open.spotify.com/playlist/{22-char-id}?si=…`), a `spotify:playlist:{id}` URI, or a bare 22-char base62 id.
+- `SpotifyEmbedParser` extracts the `<script id="__NEXT_DATA__" type="application/json">…</script>` blob and searches it **by property name** (`trackList`) rather than a fixed nesting path, since the embed player's Next.js prop shape is unofficial and can shift between Spotify deploys. A titleless row is skipped defensively.
+- Each track's `subtitle` field is the artist string; the Spotify track id is parsed off `uri` (`spotify:track:{id}`), kept for a possible future de-dupe/library-linking step.
+- **Capped at ~100 tracks** — the embed has no pagination without a token. `LikelyTruncated` is set (not "was truncated", since the real total is unknowable) when the raw list hit that ceiling.
+- HTTP 404 → `SpotifyImportException("That playlist couldn't be found — make sure it's public.")`.
+
+## YouTube Music playlist import (`YouTubeMusic/`)
+
+Backend: the **public playlist page** (`music.youtube.com/playlist?list={id}`), page-scraped — no API key. Every request sets a browser `User-Agent` plus `Accept-Language: en-US,en;q=0.9` (for stable English titles).
+
+- `YouTubeMusicPlaylistUrl.TryParseId` accepts a `?list=…` query on `music.youtube.com`/`youtube.com`, a `browse/VL{id}` link (the `VL` browse-endpoint prefix is stripped), or a bare id (13+ chars, to avoid confusing an 11-char *video* id for a playlist id).
+- The page embeds its data as `initialData.push({ …, data: '<JS-escaped JSON>' })` — a **single-quoted JS string** with `\xNN`/`\uNNNN` escapes, so `YouTubeMusicPlaylistParser` hand-scans for the first *unescaped* quote to find the string body, then JS-unescapes it before it's valid JSON at all (`JsUnescape`). A page can carry several such blobs; the parser tries each and keeps whichever parses to the most track rows.
+- Tracks are read from `musicResponsiveListItemRenderer.flexColumns[]` — column 0 is the title, column 1 the artist — found by walking the tree for that property name so a layout shuffle doesn't break it. Rows without a resolvable `VideoId` (checked first on `playlistItemData.videoId`, falling back to a tree search for a `watchEndpoint.videoId`) are dropped.
+- `LikelyTruncated` is true when the parsed JSON contains a `continuationItemRenderer` node — the presence of a continuation token, not a track count, is what signals more pages exist (YouTube's internal continuation API isn't called).
+- Playlist name comes from `<title>…</title>`, HTML-decoded, with a trailing `" - YouTube Music"`/`" - YouTube"` suffix stripped.
+- A private/invalid playlist still returns **HTTP 200** with an error state baked into the page — that's caught by the parser's "no tracks found" check, not treated as a transport error; a genuine non-200 status is what maps to `YouTubeMusicImportException`.
+
+## GitHub Releases update check (`Updates/GitHubReleaseClient.cs`)
+
+Base address (`https://api.github.com/`), `User-Agent`, and `Accept: application/vnd.github+json` are set at DI registration (GitHub's REST API rejects a request with no `User-Agent`).
+
+```
+repos/riddlemd/KHost.Mobile/releases?per_page=20
+```
+
+- Newest ~20 releases (already newest-first) is enough to find the highest version.
+- `GitHubReleaseParser.ParseNewest` skips `draft` releases but **keeps pre-releases** (every current build is a preview). It re-derives the max by parsing each `tag_name` into a `System.Version` (`TryParseVersion` strips a leading `v`/`V` and any `-prerelease`/`+build` suffix) rather than trusting the feed's declared order.
+- **Never throws** — a network/HTTP failure or empty/unparseable feed all return `null` ("nothing new"), matching the update check's best-effort nature (see [Roadmap](Roadmap) is not relevant here; this is documented in-app under Settings → update checks).
+
+## `Matching/` — shared suggestion algorithm
+
+Three internal, pure (no-network) types shared by every "did you mean…?" path (iTunes's own suggestion and both Deezer fallbacks):
+
+**`TrackTextNormalizer.Normalize(value)`** — lowercases, strips parenthetical/bracketed asides (`"(feat. X)"`, `"(Remastered 2011)"`, `"[Live]"`), cuts at a trailing qualifier (`" feat."`, `" feat "`, `" featuring "`, `" ft. "`, `" ft "`, `" - "`), strips accents (Unicode `NormalizationForm.FormD` + drop `NonSpacingMark`), folds every remaining non-alphanumeric char to a space, and collapses whitespace. `StripAsides(value)` is the display-safe sibling — drops the same bracketed asides but leaves case/punctuation intact, for text that will be shown or written back rather than compared.
+
+**`TrackSimilarity.TypoEdits(candidate, wanted)`** — both inputs already normalized. Returns the Levenshtein edit distance when it's small enough to read as a typo, else `null`:
+- `MaxEdits = 2` — more than 2 edits is a different word, not a slip.
+- `MinLengthPerEdit = 5` — an edit must cost at least 5 characters of the longer string per edit (so 1 edit needs a 5+ char word, 2 edits need 10+), which is why `"Yes"`/`"Yet"` and `"Africa"`/`"America"` are correctly kept as different songs rather than "corrected" into each other.
+- Zero edits (an identical string) returns `null` too — that's a match, not a correction.
+- The Levenshtein fill bails out early once every cell in a row exceeds `max`, keeping a scan over a results page cheap.
+
+**`TrackSuggestionFinder.Best(candidates, wantTitle, wantArtist, artistMatches)`** — for each candidate (raw title/artist off the source, unnormalized), it requires **one field to match exactly and the other to be within `TypoEdits` of it**: `(titleExact, artistMatches) = (true, false)` anchors on title and treats the artist string as the typo candidate, and vice versa. Both exact is a match, so the candidate is skipped and `Best` can return `null` for a result set that contained the song all along; both wrong is treated as "a different song," not two simultaneous typos — that's the guard against a same-titled cover by a different artist being offered as a "correction." The `artistMatches` predicate is injected so a source with its own notion of an acceptable artist variant (Deezer's `DeezerArtistMatcher`) never has that variant mistaken for a misspelling; iTunes has no such notion, so it passes plain normalized equality. The winner is the candidate with the **fewest edits** across the whole result set, returned via `StripAsides` on both fields so a version suffix (`"Creep (Acoustic)"`) isn't written into the correction.
+
+All three types are covered directly by `KHost.Mobile.UnitTests/TrackTextNormalizerTests.cs`, `TrackSimilarityTests.cs` and `TrackSuggestionFinderTests.cs` — reachable despite being `internal` thanks to `<InternalsVisibleTo Include="KHost.Mobile.UnitTests" />` in `KHost.Mobile.Clients.csproj`. Both constants are pinned at their exact boundary, so changing `MaxEdits` or `MinLengthPerEdit` fails the suite rather than silently shifting what gets flagged.
+
+This is deliberately tuned to **under-report**: most of a real wishlist legitimately isn't in either catalogue, so a looser rule would flag dozens of correctly-spelled songs and train users to ignore the ⚠ hint. See [Lyrics & quick links](Lyrics-and-Quick-Links) and the app's Settings → spelling-suggestion level for how the host surfaces (or hides) what this algorithm finds — that level is read entirely in `KHost.Mobile`; the thresholds above are fixed constants in the library, not configurable per call.
+
+## `Json/JsonElementExtensions.cs`
+
+Three null-safe navigation helpers over `JsonElement`, shared by every parser above instead of hand-checking `TryGetProperty`/`ValueKind` at each call site:
+
+| Method | Behavior on a missing/wrong-kind property |
+|---|---|
+| `Str(name)` | `null` |
+| `Bool(name)` | `false` |
+| `Prop(name)` | a default (`Undefined`) `JsonElement` |
+
+`Prop` is what makes a chained read like `item.Prop("artist").Str("name")` degrade gracefully instead of throwing when an upstream response shape shifts.
+
+## Error handling contract
+
+Every network client in this library follows one rule: **"no result" returns `null`/`None` and never throws; only a genuine network or HTTP failure throws the feature's domain exception.** In code, that's the same filter idiom everywhere:
+
+```csharp
+HttpResponseMessage response;
+try
+{
+    response = await httpClient.GetAsync(url, cancellationToken).ConfigureAwait(false);
+}
+catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+{
+    // Check first: a caller cancel must stay an OperationCanceledException, not become a domain error.
+    cancellationToken.ThrowIfCancellationRequested();
+    throw new FooException("A message written to be shown directly in the UI.", ex);
+}
+```
+
+- `ThrowIfCancellationRequested()` runs **before** wrapping, so a genuine caller cancellation always surfaces as `OperationCanceledException`, never masquerades as a domain failure.
+- The response is disposed on every exit path (`using var _ = response;`) so the pooled connection is released even on a throw.
+- `ConfigureAwait(false)` is used on every await in this library (it's non-UI, background code) — the one documented exception to that rule is the UI-thread JSON *stores* in `KHost.Mobile`, which is a different project.
+- Two clients deliberately weaken this contract further, both documented above: `DeezerSpellingSuggestionLookup` never throws at all (a hint degrading to "no suggestion"), and `GitHubReleaseClient` never throws either (an update check degrading to "nothing new").
+
+## Logging: none in this library, by design
+
+`KHost.Mobile.Clients` never references `Microsoft.Extensions.Logging` — no `ILogger<T>`, no log calls anywhere in the folders above. Logging happens entirely in the MAUI head:
+
+- `KHost.Mobile/Diagnostics/LoggingHttpMessageHandler.cs` is a `DelegatingHandler` chained onto every typed client in `MauiProgram.cs` (`.AddHttpMessageHandler<LoggingHttpMessageHandler>()`). It logs method/URL at `Information` on the way out, status/elapsed time at `Information` on the way back, and (only when `Debug` is enabled, and only for a textual content type — never an image download) a truncated response body at `Debug` (capped at 4000 chars via `MaxBodyChars`, buffered up to `MaxBufferBytes` = 1 MiB before it's skipped).
+- **Why this is the one seam, not the library:** it's what captures what the **native platform HTTP stack** actually sent/received on-device (Android `HttpClientHandler` → OkHttp) — something a desktop reproduction of the library's own logging could miss. Keeping logging out of the library entirely is also what keeps it free of a `Microsoft.Extensions.*` package reference.
+- Providers/filters are `#if DEBUG`-gated in `MauiProgram.cs` — Debug build routes to logcat via `AndroidLogcatLoggerProvider`; Release stays quiet.
+
+## Adding a new client
+
+1. Create the feature folder under `KHost.Mobile.Clients/` (folder name = namespace).
+2. Write `IFoo` (interface, documents the "no result" vs. exception contract) and `FooException` (`sealed class FooException(string message, Exception? inner = null) : Exception(message, inner)`).
+3. Write `Foo` — primary constructor takes `HttpClient httpClient` (and any `I*Options` bridge type the library needs but can't read from `IAppSettings` directly, mirroring `ILookupOptions`). HTTP + status-code mapping only; delegate parsing to a static parser.
+4. Write `FooParser` — `static`, "pure — no network," manual `JsonDocument` traversal via the `Json/JsonElementExtensions.cs` helpers (`Str`/`Bool`/`Prop`), tolerant of an unexpected shape (skip, don't throw).
+5. Register it in `MauiProgram.cs`: `builder.Services.AddHttpClient<IFoo, Foo>(http => { /* base address, headers */ }).AddHttpMessageHandler<LoggingHttpMessageHandler>();` — base address/headers go here, never inside the library.
+6. Add unit tests under `KHost.Mobile.UnitTests/` for the parser (pure, no network — the bulk of coverage) and a lightweight test for the service's error-mapping (rate-limit/HTTP-error → the right exception). See [Building & testing](Building-and-Testing).
+
+```csharp
+// KHost.Mobile.Clients/Foo/IFoo.cs
+namespace KHost.Mobile.Clients.Foo;
+
+public interface IFoo
+{
+    Task<FooResult?> LookupAsync(string query, CancellationToken cancellationToken = default);
+}
+
+// KHost.Mobile.Clients/Foo/FooException.cs
+public sealed class FooException(string message, Exception? innerException = null)
+    : Exception(message, innerException);
+
+// KHost.Mobile.Clients/Foo/Foo.cs
+public sealed class Foo(HttpClient httpClient) : IFoo
+{
+    public async Task<FooResult?> LookupAsync(string query, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(query))
+            return null;
+
+        HttpResponseMessage response;
+        try
+        {
+            response = await httpClient.GetAsync($"search?q={Uri.EscapeDataString(query)}", cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            throw new FooException("Couldn't reach the lookup service. Check your connection and try again.", ex);
+        }
+
+        using var _ = response;
+        if (!response.IsSuccessStatusCode)
+            return null;   // or throw, depending on whether a non-200 here is meaningful
+
+        var json = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        return FooParser.Parse(json);
+    }
+}
+
+// KHost.Mobile.Clients/Foo/FooParser.cs
+public static class FooParser
+{
+    public static FooResult? Parse(string json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return null;
+        JsonDocument doc;
+        try { doc = JsonDocument.Parse(json); }
+        catch (JsonException) { return null; }
+        using (doc)
+        {
+            // manual traversal via JsonElementExtensions.Str/Bool/Prop
+            return null;
+        }
+    }
+}
+```
+
+## See also
+
+- [Architecture](Architecture) — where this library sits in the app's overall layering and DI graph.
+- [Metadata & album art](Metadata-and-Album-Art) — how `ITrackMetadataLookup`/`ICoverArtLookup` results are consumed and cached in the host.
+- [Lyrics & quick links](Lyrics-and-Quick-Links) — the `ILyricsClient` consumer and its on-device cache.
+- [Import & export](Import-and-Export) — the `ISpotifyImportService`/`IYouTubeMusicImportService` consumer flow.
+- [Conventions](Conventions) — the house style this page's patterns are drawn from.
+- [Building & testing](Building-and-Testing) — how to run `KHost.Mobile.UnitTests` against the parsers here.
