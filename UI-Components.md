@@ -12,6 +12,7 @@ Developer-facing reference for the shared Razor components and JS interop module
 | `PerformanceHistorySheet.razor` | Full performance history for one song, with swipe-to-remove / hold-to-edit-date rows | `Item`, `BayesScore`, `OnRatingChanged`, `OnNoteChanged`, `OnDateChanged`, `OnRemove`, `OnRestore` | `SongDetailSheet`'s "Last" link host |
 | `SingerEditSheet.razor` | Add/edit a singer (name, color, glyph, activate, delete) | `Editing`, `IsNew`, `CanDelete`, `IsActive`, `OnSave`, `OnDelete`, `OnSetActive` | `Singers.razor` |
 | `VenueEditSheet.razor` | Add/edit a venue (name, glyph, KaraFun ID + QR scan, location, favorite/switcher flags) | `Editing`, `IsNew`, `OnSave` | `Venues.razor` |
+| `QrCodeSheet.razor` | Displays a QR code big enough to be scanned off the screen | `Open`, `Title`, `Subtitle`, `Svg`, `Caption`, `AriaLabel`, `OnClose` | `Venues.razor` (venue's KaraFun catalog) |
 | `YearPickerSheet.razor` | Grid picker restricted to years actually in the library | `Open`, `Years`, `Selected`, `Min`, `Max`, `OnPick` | `MySongs.razor` filter sheet |
 | `SurpriseSheet.razor` | 🎲 draw-rule toggles (skip today, favour well-sung, never-sung-only, favorites-only, respect filters) | `Open`, `OnRoll`, `OnClose` | `MySongs.razor` (long-press on `SurpriseFab`) |
 | `RollResultSheet.razor` | Shows the 🎲 pick as a `.song-card`, with Add to Tonight / Open / Reroll / Options | `Item`, `InTonight`, `ShowTonight`, `BayesScore`, `OnAddToTonight`, `OnReroll`, `OnOptions` | `MySongs.razor` |
@@ -52,6 +53,20 @@ Every bottom sheet in the app wraps `Sheet.razor` rather than hand-rolling its o
 - **`OnClose`** fires from the ✕, the backdrop, and a pull-down dismiss *unless* `OnSwipeDismiss` is wired.
 - **`OnSwipeDismiss`** fires instead of `OnClose` when a pull-down means something other than "cancel". `RatingPromptSheet` is the example: pulling down there **logs the sing unrated** (same as its Skip button), not "discard and lose the rating" — see its `DismissFromSwipeAsync`.
 - **Never hand-roll `khSheet.register`/`setLock` in a page.** Wrap `Sheet` instead — the DOM-read `syncLock` approach avoids the lock-stranding bug where a sheet closed by touch swipe-dismiss skips normal teardown.
+
+### `QrCodeSheet.razor` — display only
+
+The sheet takes **pre-rendered SVG** (`Svg`, a `MarkupString`) rather than the text to encode, so the UI layer
+carries no encoder dependency; encoding is `IQrCodeService` (`KHost.Mobile.Infrastructure/Services/QrCodeService.cs`),
+resolved by the page. Swapping the encoder package touches that one class.
+
+Two constraints the CSS enforces, both about whether a phone can actually read the code:
+
+- **Fixed light colors in both themes.** `.qr-code` sets a white background and the SVG's own dark modules are
+  left alone, rather than inheriting `--kh-surface`/`--kh-text`. A theme-tinted or inverted code is where phone
+  scanners start failing, so this is the one place the dark theme is deliberately ignored.
+- **Sized in module units.** `QrCodeService.ToSvg` emits a `viewBox` measured in modules with the spec's
+  4-module quiet zone and no pixel width/height, so `.qr-code` scales it with CSS instead of re-encoding per size.
 
 ## JS interop modules (`wwwroot/js/`)
 

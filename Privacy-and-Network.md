@@ -45,6 +45,8 @@ Everything below stays in the app's local storage on your phone and is never sen
 - **Lyrics and album-art caches** — local copies of what LRCLIB/iTunes/Deezer returned.
 - **Your location** — read (only when auto-detect is on) to work out which saved venue is nearest; it's never sent anywhere by this app.
 
+**QR codes are drawn on the device.** Showing a venue's songbook QR code (Venues → **Show QR Code**) contacts nothing — the code is generated on your phone from the venue's KaraFun link. No image is uploaded, and no QR-generating web service is involved. It works with the phone in airplane mode; only the person who *scans* it needs a connection, to open KaraFun.
+
 A file you export (Import & Export) is handed to your phone's normal share sheet — the app itself never uploads it anywhere. See [Import & export](Import-and-Export).
 
 ## Permissions
@@ -91,5 +93,5 @@ A version of the app built for development can write local diagnostic logs (whic
 - [Settings reference](Settings-Reference) — every toggle named above, in full
 - [Metadata & album art](Metadata-and-Album-Art) — the iTunes/Deezer lookups in detail
 - [Lyrics & quick links](Lyrics-and-Quick-Links) — LRCLIB and the YouTube/Spotify/KaraFun buttons
-- [Venues](Venues) — location auto-detect and the KaraFun QR scan flow
+- [Venues](Venues) — location auto-detect, the KaraFun QR scan flow, and sharing a venue's songbook as a QR code
 - [Import & export](Import-and-Export) — the Spotify/YouTube Music playlist import, and exporting/importing your own data

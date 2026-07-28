@@ -45,7 +45,8 @@ Tap **＋ Add**, or tap a venue and then **Edit**, to open the venue editor:
 
 Tap a venue in the list to open its details:
 
-- **Open KaraFun Catalog** — only shown when a KaraFun ID is set; opens that venue's whole KaraFun songbook.
+- **Open KaraFun Catalog** — only shown when a KaraFun ID is set; opens that venue's whole KaraFun songbook. The chevron beside it opens one more choice:
+  - **Show QR Code** — displays a QR code for that songbook, big and high-contrast, for someone else to scan off your screen. It opens the same catalog their end, so you can hand the songbook to a friend without them typing anything. The URL is printed under the code too, for reading out or typing by hand. Tap ✕, the backdrop, or pull down to close and go back to the venue.
 - **Active** — a toggle. Turning it on makes this venue active (and pins it, same as press-and-hold); turning it off clears the active venue, same as picking "Not at a venue."
 - **Favorite** — a toggle, same effect as the edit sheet's Favorite switch.
 - **KaraFun Id** — shows the saved ID, or "Not set."
@@ -78,7 +79,7 @@ Auto-detect only considers venues that have a saved location — venues without 
 
 ## KaraFun
 
-A venue can carry a KaraFun venue ID, which powers the **Open KaraFun Catalog** button in its detail sheet (the whole songbook for that venue) and per-song KaraFun search elsewhere in the app (see [Lyrics & quick links](Lyrics-and-Quick-Links)).
+A venue can carry a KaraFun venue ID, which powers the **Open KaraFun Catalog** button in its detail sheet (the whole songbook for that venue, openable directly or shareable as a QR code), and per-song KaraFun search elsewhere in the app (see [Lyrics & quick links](Lyrics-and-Quick-Links)).
 
 Three ways to set the KaraFun venue ID in the edit sheet:
 

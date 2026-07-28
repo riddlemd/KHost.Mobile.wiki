@@ -82,6 +82,7 @@ Every row below is registered in `src/KHost.Mobile.UI/MauiProgram.cs`. All local
 | `ISafeAreaInsets` | `SafeAreaInsets` | Singleton | Holds the measured system-bar/cutout insets (Android only needs this; iOS's WebView surfaces `env()` natively). |
 | `IBackButtonService` | `BackButtonService` | Singleton | Registry the Android back button consults to close the top-most open overlay instead of navigating. |
 | `IQrScanner` | `MauiQrScanner` (Android/iOS) / `UnsupportedQrScanner` (other heads) | Singleton | Native QR scan for the KaraFun venue link; a no-op stub keeps DI resolvable everywhere. |
+| `IQrCodeService` | `QrCodeService` | Singleton | Encodes text as QR-code SVG, on-device. Stateless; the only type naming the encoder package, so a different backend is a one-class swap. |
 | `IYouTubeMusicImportService` | `YouTubeMusicImportService` (Clients) | Typed HTTP client | Public YouTube Music playlist import. |
 | `ISpotifyImportService` | `SpotifyImportService` (Clients) | Typed HTTP client | Public Spotify playlist import. |
 | `ILookupOptions` | `AppLookupOptions` | Singleton | Bridges the settings-backed catalogue region into Clients, which can't read `IAppSettings` itself. |
