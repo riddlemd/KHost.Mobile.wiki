@@ -4,7 +4,7 @@ How KHost Cue is put together: the MAUI Blazor Hybrid shell, the seven-project l
 
 ## What a MAUI Blazor Hybrid app is here
 
-KHost Cue is a native app (a real Android `Activity` / iOS `UIApplicationDelegate` / Windows/Catalyst app) that hosts its entire UI in a `BlazorWebView` — a WebView control pointed at the app's own bundled `wwwroot`, running the Razor components in `Components/` **in-process**. There is no HTTP round-trip between the UI and the C# it calls: Blazor Hybrid runs the same .NET runtime as the native app, in the same process, and a component's `@code` block calls a service directly. `MainPage.xaml` is a single-page native shell (`KHost.Mobile.UI/MainPage.xaml`, `MainPage.xaml.cs`) wrapping one `BlazorWebView`; routing between "pages" is Blazor's own `Router` (`Components/Routes.razor`), not native navigation.
+KHost Cue is a native app (a real Android `Activity` / iOS `UIApplicationDelegate` / Windows/Catalyst app) that hosts its entire UI in a `BlazorWebView` — a WebView control pointed at the app's own bundled `wwwroot`, running the Razor components in `Components/` **in-process**. There is no HTTP round-trip between the UI and the C# it calls: Blazor Hybrid runs the same .NET runtime as the native app, in the same process, and a component's `@code` block calls a service directly. `MainPage.xaml` is a single-page native shell (`src/KHost.Mobile.UI/MainPage.xaml`, `MainPage.xaml.cs`) wrapping one `BlazorWebView`; routing between "pages" is Blazor's own `Router` (`Components/Routes.razor`), not native navigation.
 
 The UI (`Components/`), local stores (`Services/`), and models (`Models/`) are one shared Razor/C# codebase across iOS and Android, with a native shell for platform integration — back-button handling, safe-area insets, haptics, the QR scanner, native HTTP stack. Three kinds of code run:
 
@@ -14,7 +14,12 @@ The UI (`Components/`), local stores (`Services/`), and models (`Models/`) are o
 
 ## The seven projects
 
-Five shipping projects plus two test projects, layered so that **only `KHost.Mobile.UI` knows MAUI exists**. Each references only what sits above it.
+Five shipping projects under `src/` plus two test projects under `tests/`, layered so that **only `KHost.Mobile.UI` knows MAUI exists**. Each references only what sits above it.
+
+```
+src/     KHost.Mobile.Abstractions, .Common, .Infrastructure, .Clients, .UI
+tests/   KHost.Mobile.UnitTests, .IntegrationTests
+```
 
 | Project | References | Role |
 |---|---|---|
@@ -30,7 +35,7 @@ The rule the layering enforces: **a plain `net10.0` library can be referenced fr
 Rules for moving a type between projects:
 
 - **A namespace names its assembly**: `Infrastructure/Services/` is `KHost.Mobile.Infrastructure.Services`. No project sets `RootNamespace`. An interface and its implementation sit in *different* namespaces (`Abstractions.Services.ISongListStore` vs `Infrastructure.Services.JsonFileSongListStore`), so a consumer of both imports both.
-- **The `Maui` prefix is a claim**: it means the type touches the workload and cannot move below `KHost.Mobile.UI`. Every file in `KHost.Mobile.UI/Services/` genuinely binds to MAUI; anything that doesn't belongs one layer down.
+- **The `Maui` prefix is a claim**: it means the type touches the workload and cannot move below `KHost.Mobile.UI`. Every file in `src/KHost.Mobile.UI/Services/` genuinely binds to MAUI; anything that doesn't belongs one layer down.
 
 > `KHost.Mobile.UI` pins `AssemblyName` to `KHost.Mobile`, so the built assembly is `KHost.Mobile.dll`. `ApplicationId` (`khost.mobile`) is a separate setting — it is what identifies the app to a device.
 
@@ -43,20 +48,20 @@ Rules for moving a type between projects:
 <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('osx'))">$(TargetFrameworks);net10.0-maccatalyst</TargetFrameworks>
 ```
 
-(`KHost.Mobile.UI/KHost.Mobile.UI.csproj`)
+(`src/KHost.Mobile.UI/KHost.Mobile.UI.csproj`)
 
 | Head | Built where | Purpose |
 |---|---|---|
 | `net10.0-android` | Any OS | The shipping Android target; **the green signal on Windows** (iOS can't build there). |
 | `net10.0-ios` | macOS only (needs a paired Mac) | The shipping iOS target. |
 | `net10.0-windows10.0.19041.0` | Windows only | Fast Blazor-UI iteration with no emulator (`dotnet run`). |
-| `net10.0-maccatalyst` | macOS only | The Mac equivalent of the Windows head — dev-only layout preview, no shipping product; pinned to the 393×852 mobile-preview viewport by `App.PinToMobilePreviewViewport` (`KHost.Mobile.UI/App.xaml.cs`). |
+| `net10.0-maccatalyst` | macOS only | The Mac equivalent of the Windows head — dev-only layout preview, no shipping product; pinned to the 393×852 mobile-preview viewport by `App.PinToMobilePreviewViewport` (`src/KHost.Mobile.UI/App.xaml.cs`). |
 
-**Restore evaluates every declared TFM even when you build a single head with `-f`.** A build of just `net10.0-android` still fails at restore until the iOS/Windows/Catalyst workloads (whichever the OS condition adds) are installed — `dotnet workload restore KHost.Mobile.UI/KHost.Mobile.UI.csproj` installs exactly the declared set. `MauiVersion` is pinned to `10.0.80` in the csproj — the workload-default `10.0.20` causes a known Android 16 launch crash — see [Building & testing](Building-and-Testing) for the full gotcha.
+**Restore evaluates every declared TFM even when you build a single head with `-f`.** A build of just `net10.0-android` still fails at restore until the iOS/Windows/Catalyst workloads (whichever the OS condition adds) are installed — `dotnet workload restore src/KHost.Mobile.UI/KHost.Mobile.UI.csproj` installs exactly the declared set. `MauiVersion` is pinned to `10.0.80` in the csproj — the workload-default `10.0.20` causes a known Android 16 launch crash — see [Building & testing](Building-and-Testing) for the full gotcha.
 
 ## Service inventory
 
-Every row below is registered in `KHost.Mobile.UI/MauiProgram.cs`. All local stores follow the interface-first pattern in [Conventions](Conventions) (see Layering rules, next section).
+Every row below is registered in `src/KHost.Mobile.UI/MauiProgram.cs`. All local stores follow the interface-first pattern in [Conventions](Conventions) (see Layering rules, next section).
 
 | Interface | Implementation | Lifetime | Job |
 |---|---|---|---|
@@ -94,15 +99,15 @@ Every row below is registered in `KHost.Mobile.UI/MauiProgram.cs`. All local sto
 
 - **Every JSON store derives from `JsonFileStore<TItem, TCache>`** (`Infrastructure/Services/`), which owns the gate, the in-memory cache, the crash-safe write and the corrupt-file quarantine. A subclass supplies its serializer context, a label, and its file path; per-singer stores also supply the active-singer key. It is the only production caller of `AtomicFile`, so every byte the app persists goes through one crash-safe path.
 - **Interface-first local stores.** Every local store (`ISongListStore`, `ITonightStore`, `IVenueStore`, `ISingerStore`, `ILyricsCache`) is bound to a JSON-file implementation, with UI code depending only on the interface — pages never name a concrete store type.
-- **Logging in Infrastructure and UI.** `ILogger<T>` is injected via primary constructor; `KHost.Mobile.Clients` currently has no logging, and `KHost.Mobile.Abstractions` takes no package reference at all. Providers are `#if DEBUG`-gated in `MauiProgram.cs` (Debug → Android logcat via `AndroidLogcatLoggerProvider`, `KHost.Mobile.UI/Platforms/Android/AndroidLogcatLoggerProvider.cs`; Release stays quiet).
-- **`LoggingHttpMessageHandler` chains onto every typed HTTP client** (`KHost.Mobile.Infrastructure/Diagnostics/`), registered once as `AddTransient<LoggingHttpMessageHandler>()` and attached via `.AddHttpMessageHandler<LoggingHttpMessageHandler>()` on each `AddHttpClient<...>()` call in `MauiProgram.cs`. It's the one seam that captures what the **native** platform HTTP stack actually sent and received on-device (WinHTTP / NSURLSession / Android's HTTP stack differ from what .NET's abstractions show you).
+- **Logging in Infrastructure and UI.** `ILogger<T>` is injected via primary constructor; `KHost.Mobile.Clients` currently has no logging, and `KHost.Mobile.Abstractions` takes no package reference at all. Providers are `#if DEBUG`-gated in `MauiProgram.cs` (Debug → Android logcat via `AndroidLogcatLoggerProvider`, `src/KHost.Mobile.UI/Platforms/Android/AndroidLogcatLoggerProvider.cs`; Release stays quiet).
+- **`LoggingHttpMessageHandler` chains onto every typed HTTP client** (`src/KHost.Mobile.Infrastructure/Diagnostics/`), registered once as `AddTransient<LoggingHttpMessageHandler>()` and attached via `.AddHttpMessageHandler<LoggingHttpMessageHandler>()` on each `AddHttpClient<...>()` call in `MauiProgram.cs`. It's the one seam that captures what the **native** platform HTTP stack actually sent and received on-device (WinHTTP / NSURLSession / Android's HTTP stack differ from what .NET's abstractions show you).
 
 ## App lifecycle & session state
 
 - **Bootstrap sequencing.** `Components/Layout/MainLayout.razor` gates the whole shell behind `_ready`: `OnInitializedAsync` calls `ISingerStore.EnsureSeededAsync()` (seeds a default singer / migrates legacy files on first run), resolves the active singer from `IAppSettings.LastActiveSingerId` (falling back to the first singer), and calls `IAppSession.SetActiveSinger(...)` — only then does it render the header/content/nav. The per-singer song-list/tonight stores read the active singer id to pick their file, so it must be set before any personal page loads.
-- **`IAppSession`** (`KHost.Mobile.Abstractions/Services/IAppSession.cs`, impl `AppSession`) holds everything ephemeral and per-launch, never persisted: `LandingResolved`/`TutorialResolved` (one-time-per-launch guards), `MySongsViewFor(singerId)` (per-singer filter/sort/scroll state, since the page component itself is disposed on navigation), `ActiveVenueId`/`ActiveVenuePinned`, and `ActiveSingerId` — each with a `Changed` event the UI subscribes to.
+- **`IAppSession`** (`src/KHost.Mobile.Abstractions/Services/IAppSession.cs`, impl `AppSession`) holds everything ephemeral and per-launch, never persisted: `LandingResolved`/`TutorialResolved` (one-time-per-launch guards), `MySongsViewFor(singerId)` (per-singer filter/sort/scroll state, since the page component itself is disposed on navigation), `ActiveVenueId`/`ActiveVenuePinned`, and `ActiveSingerId` — each with a `Changed` event the UI subscribes to.
 - **Smart landing.** The first time My Songs loads in a session, it checks `IAppSession.LandingResolved`; if unset, it routes to Tonight when a set is already queued, else stays on My Songs, then sets `LandingResolved = true` so later navigation is never bounced. Configurable via `IAppSettings.LaunchDestination` (`"smart"` / `"songs"` / `"tonight"`).
-- **`IBackButtonService` / `BackButtonOverlayGuard`.** Components that own a dismissible overlay (a sheet, the header ⋮ menu) register a close-callback via `BackButtonOverlayGuard` while mounted; `MainActivity.OverlayBackPressedCallback` (`KHost.Mobile.UI/Platforms/Android/MainActivity.cs`) consults `IBackButtonService.HandleBack()` on every hardware/gesture back press, closing the newest-registered overlay instead of minimizing the app. Two back presses with nothing left open triggers a "press back again to exit" toast within a 2 s window. The service is a no-op on iOS (no hardware back button) but still resolves via DI so shared components stay platform-agnostic.
+- **`IBackButtonService` / `BackButtonOverlayGuard`.** Components that own a dismissible overlay (a sheet, the header ⋮ menu) register a close-callback via `BackButtonOverlayGuard` while mounted; `MainActivity.OverlayBackPressedCallback` (`src/KHost.Mobile.UI/Platforms/Android/MainActivity.cs`) consults `IBackButtonService.HandleBack()` on every hardware/gesture back press, closing the newest-registered overlay instead of minimizing the app. Two back presses with nothing left open triggers a "press back again to exit" toast within a 2 s window. The service is a no-op on iOS (no hardware back button) but still resolves via DI so shared components stay platform-agnostic.
 - **`ISafeAreaInsets`.** Android's WebView never populates CSS `env(safe-area-inset-*)`, so `MainActivity.InsetPublisher` measures the system-bars ∪ display-cutout union on every window-insets pass and calls `ISafeAreaInsets.Set(top, bottom)`; `MainLayout.OnAfterRenderAsync` pushes those values into the `--kh-inset-*` CSS variables via `khInsets.set` (`wwwroot/js/insets.js`). iOS never pushes (values stay 0), so the CSS `max()` falls through to the native `env()` there instead.
 
 ## Diagram
@@ -155,7 +160,7 @@ flowchart TB
 
 ## Platform-specific bits
 
-Everything under `KHost.Mobile.UI/Platforms/<head>/` is the minimum native glue a Blazor Hybrid app needs; app logic never lives here.
+Everything under `src/KHost.Mobile.UI/Platforms/<head>/` is the minimum native glue a Blazor Hybrid app needs; app logic never lives here.
 
 | Path | Head | Purpose |
 |---|---|---|
@@ -167,8 +172,8 @@ Everything under `KHost.Mobile.UI/Platforms/<head>/` is the minimum native glue 
 | `Platforms/iOS/Info.plist`, `Resources/PrivacyInfo.xcprivacy` | iOS | App metadata and Apple's required privacy-manifest declarations. |
 | `Platforms/MacCatalyst/AppDelegate.cs`, `Program.cs`, `Info.plist`, `Entitlements.plist` | Mac Catalyst | Same delegate bridge; Catalyst-specific entitlements/plist for the dev-preview head. |
 | `Platforms/Windows/App.xaml(.cs)`, `Package.appxmanifest`, `app.manifest` | Windows | WinUI app shell + packaging manifest for the dev-iteration head. |
-| `KHost.Mobile.UI/MainPage.xaml(.cs)` | All | The one `ContentPage` hosting the `BlazorWebView`; also disables Android's native WebView overscroll stretch (`OverScrollMode.Never`) since CSS `overscroll-behavior` doesn't reach it. |
-| `KHost.Mobile.UI/App.xaml.cs` | All | `CreateWindow` sets the window title ("KHost Cue"); on Catalyst, `PinToMobilePreviewViewport` locks the window to the 393×852 mobile-preview size on first layout, then releases it back to resizable. |
+| `src/KHost.Mobile.UI/MainPage.xaml(.cs)` | All | The one `ContentPage` hosting the `BlazorWebView`; also disables Android's native WebView overscroll stretch (`OverScrollMode.Never`) since CSS `overscroll-behavior` doesn't reach it. |
+| `src/KHost.Mobile.UI/App.xaml.cs` | All | `CreateWindow` sets the window title ("KHost Cue"); on Catalyst, `PinToMobilePreviewViewport` locks the window to the 393×852 mobile-preview size on first layout, then releases it back to resizable. |
 
 The QR scanner (`IQrScanner`) is conditionally compiled rather than platform-folder-only: `MauiQrScanner` (Android/iOS, backed by the `BarcodeScanning` package — ML Kit / Apple Vision) vs. `UnsupportedQrScanner` (Windows/Catalyst, a no-op) are both registered from `MauiProgram.cs` behind `#if ANDROID || IOS`, so the KaraFun sheet can resolve `IQrScanner` via DI on every head even where scanning isn't possible (the scan button itself is hidden there).
 

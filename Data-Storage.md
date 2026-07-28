@@ -4,7 +4,7 @@ KHost Cue is local/offline-only: every list, cache, and setting lives in the app
 
 ## The local-store pattern
 
-Every JSON-backed store derives from **`JsonFileStore<TItem, TCache>`** (`KHost.Mobile.Infrastructure/Services/JsonFileStore.cs`), which owns:
+Every JSON-backed store derives from **`JsonFileStore<TItem, TCache>`** (`src/KHost.Mobile.Infrastructure/Services/JsonFileStore.cs`), which owns:
 
 - The `Gate` (a `SemaphoreSlim(1, 1)`) that serializes every public method.
 - The in-memory cache, and the rule that `LoadAsync`/`SaveAsync` **assume the caller already holds the gate**.
@@ -80,7 +80,7 @@ Everything below lives under the app's private data directory (see [On-device pa
 
 Settings are **not** in this table — they use MAUI `Preferences`, a separate mechanism (see [Settings storage](#settings-storage)).
 
-Import/Export (`KHost.Mobile.UI/Components/Pages/ImportExport.razor`, `KHost.Mobile.Infrastructure/Logic/SingerProfileCodec.cs`) writes/reads JSON too, but to a **user-chosen location** via the OS share/save picker, not into `AppDataDirectory`:
+Import/Export (`src/KHost.Mobile.UI/Components/Pages/ImportExport.razor`, `src/KHost.Mobile.Infrastructure/Logic/SingerProfileCodec.cs`) writes/reads JSON too, but to a **user-chosen location** via the OS share/save picker, not into `AppDataDirectory`:
 
 | Export / import | Shape | Codec method | Serializer context |
 |---|---|---|---|
@@ -92,7 +92,7 @@ Import/Export (`KHost.Mobile.UI/Components/Pages/ImportExport.razor`, `KHost.Mob
 
 ## Per-singer namespacing
 
-The song-list and Tonight stores are namespaced per singer (`KHost.Mobile.Infrastructure/Logic/SingerDataFiles.cs`):
+The song-list and Tonight stores are namespaced per singer (`src/KHost.Mobile.Infrastructure/Logic/SingerDataFiles.cs`):
 
 ```csharp
 public static string SongList(Guid singerId) => $"song-list-{singerId:N}.json";
@@ -107,7 +107,7 @@ Both stores take an optional `IAppSession? session` in their constructor:
 - **With no session** (`session is null` — the integration-test path, or pre-seed before any singer exists), `PathFor(null)` falls back to the legacy single-user file name (`SingerDataFiles.LegacySongList` = `"song-list.json"`, `LegacyTonight` = `"tonight.json"`).
 - The store subscribes to `session.ActiveSingerChanged` and **re-raises its own `Changed` event** on a switch, so UI bound to `Changed` reloads the new singer's data exactly as it would after any mutation.
 
-`KHost.Mobile.IntegrationTests/Infrastructure/Services/PerSingerStoreTests.cs` exercises this directly: two singers get independent lists and independent on-disk files, a switch fires `Changed` exactly once (not on a same-singer "switch"), and the session-less constructor falls back to `song-list.json`.
+`tests/KHost.Mobile.IntegrationTests/Infrastructure/Services/PerSingerStoreTests.cs` exercises this directly: two singers get independent lists and independent on-disk files, a switch fires `Changed` exactly once (not on a same-singer "switch"), and the session-less constructor falls back to `song-list.json`.
 
 ## Migrations
 
@@ -143,7 +143,7 @@ MigrateLegacyFile(SingerDataFiles.LegacyTonight, SingerDataFiles.Tonight(active.
 
 ## Atomic writes
 
-`KHost.Mobile.Infrastructure/Logic/AtomicFile.cs` gives every store crash-safe writes:
+`src/KHost.Mobile.Infrastructure/Logic/AtomicFile.cs` gives every store crash-safe writes:
 
 ```csharp
 public static async Task WriteAsync(string path, Func<Stream, Task> writeContents)
@@ -167,7 +167,7 @@ Every persisted type goes through a `System.Text.Json` **source-generation** con
 
 - Add `[JsonSerializable(typeof(List<Foo>))]` to the owning context (a new one, or an existing one if the type is naturally grouped — e.g. `SongListJsonContext` also declares `Performance` because it's nested inside `SongListItem`).
 - If the type is only ever serialized as a bare element inside another serialized type (like `Performance` inside `SongListItem`), the generator still needs its own `[JsonSerializable(typeof(Performance))]` line if anything serializes/deserializes it standalone (`SongListJsonContext` does, for exactly this reason).
-- Existing contexts, one per feature: `SongListJsonContext`, `TonightJsonContext`, `SingerJsonContext`, `VenueJsonContext`, `LyricsCacheJsonContext`, `ProfileJsonContext` (all in `KHost.Mobile.Infrastructure/Serialization/`).
+- Existing contexts, one per feature: `SongListJsonContext`, `TonightJsonContext`, `SingerJsonContext`, `VenueJsonContext`, `LyricsCacheJsonContext`, `ProfileJsonContext` (all in `src/KHost.Mobile.Infrastructure/Serialization/`).
 
 ## Settings storage
 
@@ -217,7 +217,7 @@ dotnet run scripts/backup-device-data.cs -- restore <file.tar.gz>  # push a back
 
 ## Testing storage
 
-`KHost.Mobile.IntegrationTests` exercises the JSON stores against **real file I/O** (not mocks) via `TempAppDataDirectory` (`KHost.Mobile.IntegrationTests/TempAppDataDirectory.cs`) — an `IAppDataDirectory` backed by a fresh, unique temp folder per test instance, deleted on `Dispose()`:
+`KHost.Mobile.IntegrationTests` exercises the JSON stores against **real file I/O** (not mocks) via `TempAppDataDirectory` (`tests/KHost.Mobile.IntegrationTests/TempAppDataDirectory.cs`) — an `IAppDataDirectory` backed by a fresh, unique temp folder per test instance, deleted on `Dispose()`:
 
 ```csharp
 public sealed class TempAppDataDirectory : IAppDataDirectory, IDisposable

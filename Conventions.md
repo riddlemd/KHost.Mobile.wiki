@@ -24,17 +24,17 @@ Everything below that isn't in that table — folder-equals-namespace, `sealed` 
 
 ## Language & style
 
-- **File-scoped namespaces; folder = namespace.** `KHost.Mobile.Infrastructure/Services/JsonFileSingerStore.cs` → `namespace KHost.Mobile.Infrastructure.Services;`.
+- **File-scoped namespaces; folder = namespace.** `src/KHost.Mobile.Infrastructure/Services/JsonFileSingerStore.cs` → `namespace KHost.Mobile.Infrastructure.Services;`.
 - **`sealed` on every concrete type** — classes, records, exceptions. Nothing in this codebase is designed for inheritance.
 - **`sealed record` (positional) for DTOs/value types; mutable `class` for JSON-persisted, editable entities — and say why in a comment.** Compare:
 
   ```csharp
-  // KHost.Mobile.Abstractions/Clients/Metadata/TrackMetadata.cs — immutable lookup result
+  // src/KHost.Mobile.Abstractions/Clients/Metadata/TrackMetadata.cs — immutable lookup result
   public sealed record TrackMetadata(string? MatchedTitle, string? MatchedArtist, int? Year, string? Genre, string? ArtworkUrl);
   ```
 
   ```csharp
-  // KHost.Mobile.Abstractions/Models/SongListItem.cs — mutable, edited in place, persisted to disk
+  // src/KHost.Mobile.Abstractions/Models/SongListItem.cs — mutable, edited in place, persisted to disk
   /// Mutable class (not a record) because a rating can be edited after the fact from the history sheet.
   public sealed class Performance
   {
@@ -47,7 +47,7 @@ Everything below that isn't in that table — folder-equals-namespace, `sealed` 
 - **Primary constructors for DI and exceptions; use the parameter by name, don't copy it to a field.**
 
   ```csharp
-  // KHost.Mobile.Infrastructure/Services/AlbumArtCache.cs
+  // src/KHost.Mobile.Infrastructure/Services/AlbumArtCache.cs
   public sealed class AlbumArtCache(IAppDataDirectory paths, IHttpClientFactory httpFactory, ILogger<AlbumArtCache>? logger = null) : IAlbumArtCache
   {
       private readonly string _dir = Path.Combine(paths.AppDataDirectory, "album-art");
@@ -63,11 +63,11 @@ Everything below that isn't in that table — folder-equals-namespace, `sealed` 
 
 - Every `Task`-returning method gets the **`Async` suffix**.
 - Library/network methods take a trailing `CancellationToken cancellationToken = default` and thread it through **every** await — see `LrcLibLyricsClient.FetchAsync` below.
-- **`ConfigureAwait(false)`** in `KHost.Mobile.Clients` and other non-UI/background code. **Exception:** the UI-thread JSON stores (`JsonFile*Store` in `KHost.Mobile.Infrastructure/Services/`) omit it — they rely on the Blazor sync context.
+- **`ConfigureAwait(false)`** in `KHost.Mobile.Clients` and other non-UI/background code. **Exception:** the UI-thread JSON stores (`JsonFile*Store` in `src/KHost.Mobile.Infrastructure/Services/`) omit it — they rely on the Blazor sync context.
 - Network calls use the filter idiom, cancel-check first, then rethrow a domain exception:
 
   ```csharp
-  // KHost.Mobile.Clients/Lyrics/LrcLibLyricsClient.cs
+  // src/KHost.Mobile.Clients/Lyrics/LrcLibLyricsClient.cs
   try
   {
       response = await httpClient.GetAsync(url, cancellationToken).ConfigureAwait(false);
@@ -88,7 +88,7 @@ Everything below that isn't in that table — folder-equals-namespace, `sealed` 
 - **Logging lives in `KHost.Mobile.Infrastructure` and `KHost.Mobile.UI`**; `KHost.Mobile.Clients` currently has none (see [External services](Clients-Library)), and `KHost.Mobile.Abstractions` takes no package reference at all. Inject `ILogger<T>` via the constructor. On the JSON stores and caches it's an **optional, defaulted** parameter with a `NullLogger<T>.Instance` fallback, so the integration tests can `new` them without a logging stack:
 
   ```csharp
-  // KHost.Mobile.Infrastructure/Services/AlbumArtCache.cs
+  // src/KHost.Mobile.Infrastructure/Services/AlbumArtCache.cs
   private readonly ILogger _log = logger ?? NullLogger<AlbumArtCache>.Instance;
 
   // A JsonFileStore<T> subclass resolves the fallback in its base(...) call instead;
@@ -105,7 +105,7 @@ Everything below that isn't in that table — folder-equals-namespace, `sealed` 
   ```
 
 - **Levels**: `Debug` for routine flow (store load/save, a lookup's start/outcome), `Information` for notable one-offs (an import count, every outbound HTTP request/response), `Warning` for a swallowed/degraded failure (corrupt file, failed cover download, a lookup that will retry).
-- **`LoggingHttpMessageHandler`** (`KHost.Mobile.Infrastructure/Diagnostics/`) is chained onto every typed `HttpClient` in `MauiProgram` — the one seam that captures what the native platform HTTP stack actually sent/received on-device:
+- **`LoggingHttpMessageHandler`** (`src/KHost.Mobile.Infrastructure/Diagnostics/`) is chained onto every typed `HttpClient` in `MauiProgram` — the one seam that captures what the native platform HTTP stack actually sent/received on-device:
 
   ```csharp
   builder.Services.AddHttpClient<ILyricsLookup, LrcLibLyricsClient>(http => { ... })
@@ -199,8 +199,8 @@ See [UI components](UI-Components).
 
 - **Both test suites must pass before any commit or push** — never commit with a failing or unrun suite:
   ```bash
-  dotnet test KHost.Mobile.UnitTests/KHost.Mobile.UnitTests.csproj "-p:BaseOutputPath=./obj/_build"
-  dotnet test KHost.Mobile.IntegrationTests/KHost.Mobile.IntegrationTests.csproj "-p:BaseOutputPath=./obj/_build"
+  dotnet test tests/KHost.Mobile.UnitTests/KHost.Mobile.UnitTests.csproj "-p:BaseOutputPath=./obj/_build"
+  dotnet test tests/KHost.Mobile.IntegrationTests/KHost.Mobile.IntegrationTests.csproj "-p:BaseOutputPath=./obj/_build"
   ```
   See [Building & testing](Building-and-Testing) for what each suite covers.
 - **Don't commit or push unless explicitly asked** — applies to AI agents working in the repo and to contributors' own workflow alike.

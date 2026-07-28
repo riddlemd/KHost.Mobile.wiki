@@ -5,12 +5,12 @@
 ## The library's contract
 
 - **`net10.0`, zero package references, no MAUI.** Pure BCL (`System.Net.Http`, `System.Text.Json`, `System.Text.RegularExpressions`).
-- A platform MAUI head can reference a plain `net10.0` library, but not the reverse. Keeping the boundary one-directional is why `HttpClient` is *injected* into every client type rather than `new`'d — base address, default headers, and logging are all configured at the DI registration site in `KHost.Mobile.UI/MauiProgram.cs`, not inside the library.
+- A platform MAUI head can reference a plain `net10.0` library, but not the reverse. Keeping the boundary one-directional is why `HttpClient` is *injected* into every client type rather than `new`'d — base address, default headers, and logging are all configured at the DI registration site in `src/KHost.Mobile.UI/MauiProgram.cs`, not inside the library.
 - See [Architecture](Architecture) for how this library sits in the overall layering, and [Conventions](Conventions) for the house style these patterns are drawn from (`AGENTS.md` → "Pattern: client backend").
 
 ## The per-feature pattern
 
-**Contracts and backends live in different projects.** The vendor-neutral interfaces, result types and exceptions are in `KHost.Mobile.Abstractions/Clients/` (`Metadata/`, `CoverArt/`, `Lyrics/`, `Updates/`); this library holds only the implementations, one folder per vendor (`Apple/`, `Deezer/`, `LrcLib/`, `GitHub/`, `Spotify/`, `YouTubeMusic/`) plus the internal `Matching/` helpers they share. `JsonElementExtensions` lives in `KHost.Mobile.Common/Json/`. A new backend is a new folder here — never a change to Abstractions. Every feature follows the same four-piece shape:
+**Contracts and backends live in different projects.** The vendor-neutral interfaces, result types and exceptions are in `src/KHost.Mobile.Abstractions/Clients/` (`Metadata/`, `CoverArt/`, `Lyrics/`, `Updates/`); this library holds only the implementations, one folder per vendor (`Apple/`, `Deezer/`, `LrcLib/`, `GitHub/`, `Spotify/`, `YouTubeMusic/`) plus the internal `Matching/` helpers they share. `JsonElementExtensions` lives in `src/KHost.Mobile.Common/Json/`. A new backend is a new folder here — never a change to Abstractions. Every feature follows the same four-piece shape:
 
 | Piece | Role |
 |---|---|
@@ -126,7 +126,7 @@ repos/riddlemd/KHost.Mobile/releases?per_page=20
 - Newest ~20 releases (already newest-first) is enough to find the highest version.
 - `GitHubReleaseParser.ParseNewest` skips `draft` releases but **keeps pre-releases** (every current build is a preview). It re-derives the max by parsing each `tag_name` into a `System.Version` rather than trusting the feed's declared order. The parsing is `VersionTag.TryParse` (`GitHub/VersionTag.cs`), which strips a leading `v`/`V` and any `-prerelease`/`+build` suffix — `v0.4.0-beta.1` → `0.4.0`. It is internal to this folder: a release tag is a GitHub convention, and nothing else in the app produces one.
 - `ReleaseInfo.Version` is the already-parsed `System.Version`, not the raw tag, so a caller compares rather than re-parses.
-- **The app's own version is parsed by a different rule.** `AppVersion.TryParse` (`KHost.Mobile.Infrastructure/Logic/`) reads `ApplicationDisplayVersion` and ignores a `-prerelease`/`+build` suffix — a suffixed `versionName` is ordinary on an Android dev build, and refusing one would silently disable the update check on exactly those builds — but it does **not** strip a leading `v`, because that is a git-tag convention and iOS requires `CFBundleShortVersionString` to be period-separated digits. The two-line overlap with `VersionTag` stays duplicated rather than shared: `VersionTag` is internal to Clients, which sits below Infrastructure, so sharing it would invert the layering.
+- **The app's own version is parsed by a different rule.** `AppVersion.TryParse` (`src/KHost.Mobile.Infrastructure/Logic/`) reads `ApplicationDisplayVersion` and ignores a `-prerelease`/`+build` suffix — a suffixed `versionName` is ordinary on an Android dev build, and refusing one would silently disable the update check on exactly those builds — but it does **not** strip a leading `v`, because that is a git-tag convention and iOS requires `CFBundleShortVersionString` to be period-separated digits. The two-line overlap with `VersionTag` stays duplicated rather than shared: `VersionTag` is internal to Clients, which sits below Infrastructure, so sharing it would invert the layering.
 - **Never throws** — a network/HTTP failure or empty/unparseable feed all return `null` ("nothing new"), matching the update check's best-effort nature; the user-facing switch is Settings → *"Enable Update Notifications"*.
 
 ## `Matching/` — shared suggestion algorithm
@@ -143,11 +143,11 @@ Three internal, pure (no-network) types shared by every "did you mean…?" path 
 
 **`TrackSuggestionFinder.Best(candidates, wantTitle, wantArtist, artistMatches)`** — for each candidate (raw title/artist off the source, unnormalized), it requires **one field to match exactly and the other to be within `TypoEdits` of it**: `(titleExact, artistMatches) = (true, false)` anchors on title and treats the artist string as the typo candidate, and vice versa. Both exact is a match, so the candidate is skipped and `Best` can return `null` for a result set that contained the song all along; both wrong is treated as "a different song," not two simultaneous typos — that's the guard against a same-titled cover by a different artist being offered as a "correction." The `artistMatches` predicate is injected so a source with its own notion of an acceptable artist variant (Deezer's `DeezerArtistMatcher`) never has that variant mistaken for a misspelling; iTunes has no such notion, so it passes plain normalized equality. The winner is the candidate with the **fewest edits** across the whole result set, returned via `StripAsides` on both fields so a version suffix (`"Creep (Acoustic)"`) isn't written into the correction.
 
-All three types are covered directly by `KHost.Mobile.UnitTests/Clients/Matching/TrackTextNormalizerTests.cs`, `TrackSimilarityTests.cs` and `TrackSuggestionFinderTests.cs` — reachable despite being `internal` thanks to `<InternalsVisibleTo Include="KHost.Mobile.UnitTests" />` in `KHost.Mobile.Clients.csproj`. Both constants are pinned at their exact boundary, so changing `MaxEdits` or `MinLengthPerEdit` fails the suite rather than silently shifting what gets flagged.
+All three types are covered directly by `tests/KHost.Mobile.UnitTests/Clients/Matching/TrackTextNormalizerTests.cs`, `TrackSimilarityTests.cs` and `TrackSuggestionFinderTests.cs` — reachable despite being `internal` thanks to `<InternalsVisibleTo Include="KHost.Mobile.UnitTests" />` in `KHost.Mobile.Clients.csproj`. Both constants are pinned at their exact boundary, so changing `MaxEdits` or `MinLengthPerEdit` fails the suite rather than silently shifting what gets flagged.
 
 This under-reports: most of a real wishlist legitimately isn't in either catalogue, and a looser rule would flag dozens of correctly-spelled songs and train users to ignore the ⚠ hint. See [Lyrics & quick links](Lyrics-and-Quick-Links) and the app's Settings → spelling-suggestion level for how the host surfaces (or hides) what this algorithm finds — that level is read entirely in `KHost.Mobile`; the thresholds above are fixed constants in the library, not configurable per call.
 
-## `JsonElementExtensions` (`KHost.Mobile.Common/Json/`)
+## `JsonElementExtensions` (`src/KHost.Mobile.Common/Json/`)
 
 Three null-safe navigation helpers over `JsonElement`, shared by every parser above instead of hand-checking `TryGetProperty`/`ValueKind` at each call site:
 
@@ -186,21 +186,21 @@ catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
 
 `KHost.Mobile.Clients` currently has no logging — no `ILogger<T>`, no log calls. Logging happens in Infrastructure and the UI head:
 
-- `KHost.Mobile.Infrastructure/Diagnostics/LoggingHttpMessageHandler.cs` is a `DelegatingHandler` chained onto every typed client in `MauiProgram.cs` (`.AddHttpMessageHandler<LoggingHttpMessageHandler>()`). It logs method/URL at `Information` on the way out, status/elapsed time at `Information` on the way back, and (only when `Debug` is enabled, and only for a textual content type — never an image download) a truncated response body at `Debug` (capped at 4000 chars via `MaxBodyChars`, buffered up to `MaxBufferBytes` = 1 MiB before it's skipped).
+- `src/KHost.Mobile.Infrastructure/Diagnostics/LoggingHttpMessageHandler.cs` is a `DelegatingHandler` chained onto every typed client in `MauiProgram.cs` (`.AddHttpMessageHandler<LoggingHttpMessageHandler>()`). It logs method/URL at `Information` on the way out, status/elapsed time at `Information` on the way back, and (only when `Debug` is enabled, and only for a textual content type — never an image download) a truncated response body at `Debug` (capped at 4000 chars via `MaxBodyChars`, buffered up to `MaxBufferBytes` = 1 MiB before it's skipped).
 - This is the one logging seam because it captures what the **native platform HTTP stack** actually sent/received on-device (Android `HttpClientHandler` → OkHttp), which a desktop reproduction of the library's own logging could miss.
 - Providers/filters are `#if DEBUG`-gated in `MauiProgram.cs` — Debug build routes to logcat via `AndroidLogcatLoggerProvider`; Release stays quiet.
 
 ## Adding a new client
 
-1. Create the feature folder under `KHost.Mobile.Clients/` (folder name = namespace).
+1. Create the feature folder under `src/KHost.Mobile.Clients/` (folder name = namespace).
 2. Write `IFoo` (interface, documents the "no result" vs. exception contract) and `FooException` (`sealed class FooException(string message, Exception? inner = null) : Exception(message, inner)`).
 3. Write `Foo` — primary constructor takes `HttpClient httpClient` (and any `I*Options` bridge type the library needs but can't read from `IAppSettings` directly, mirroring `ILookupOptions`). HTTP + status-code mapping only; delegate parsing to a static parser.
 4. Write `FooParser` — `static`, "pure — no network," manual `JsonDocument` traversal via the `Json/JsonElementExtensions.cs` helpers (`Str`/`Bool`/`Prop`), tolerant of an unexpected shape (skip, don't throw).
 5. Register it in `MauiProgram.cs`: `builder.Services.AddHttpClient<IFoo, Foo>(http => { /* base address, headers */ }).AddHttpMessageHandler<LoggingHttpMessageHandler>();` — base address/headers go here, never inside the library.
-6. Add unit tests under `KHost.Mobile.UnitTests/` for the parser (pure, no network — the bulk of coverage) and a lightweight test for the service's error-mapping (rate-limit/HTTP-error → the right exception). See [Building & testing](Building-and-Testing).
+6. Add unit tests under `tests/KHost.Mobile.UnitTests/` for the parser (pure, no network — the bulk of coverage) and a lightweight test for the service's error-mapping (rate-limit/HTTP-error → the right exception). See [Building & testing](Building-and-Testing).
 
 ```csharp
-// KHost.Mobile.Clients/Foo/IFoo.cs
+// src/KHost.Mobile.Clients/Foo/IFoo.cs
 namespace KHost.Mobile.Clients.Foo;
 
 public interface IFoo
@@ -208,11 +208,11 @@ public interface IFoo
     Task<FooResult?> LookupAsync(string query, CancellationToken cancellationToken = default);
 }
 
-// KHost.Mobile.Clients/Foo/FooException.cs
+// src/KHost.Mobile.Clients/Foo/FooException.cs
 public sealed class FooException(string message, Exception? innerException = null)
     : Exception(message, innerException);
 
-// KHost.Mobile.Clients/Foo/Foo.cs
+// src/KHost.Mobile.Clients/Foo/Foo.cs
 public sealed class Foo(HttpClient httpClient) : IFoo
 {
     public async Task<FooResult?> LookupAsync(string query, CancellationToken cancellationToken = default)
@@ -241,7 +241,7 @@ public sealed class Foo(HttpClient httpClient) : IFoo
     }
 }
 
-// KHost.Mobile.Clients/Foo/FooParser.cs
+// src/KHost.Mobile.Clients/Foo/FooParser.cs
 public static class FooParser
 {
     public static FooResult? Parse(string json)
