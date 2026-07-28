@@ -26,7 +26,7 @@ Below Edit on a song's detail sheet:
 |---|---|---|
 | ▶ Find on YouTube | A YouTube search for the song | Enable "Find on YouTube" Button |
 | Find on Spotify | A Spotify search for the song | Enable "Find on Spotify" Button |
-| 🎙 Find on KaraFun | A search of the **active venue's** KaraFun catalogue for the song | Enable "Find on KaraFun" Button |
+| 🎙 Find on KaraFun | A search of the **active venue's** KaraFun catalogue for the song | Enable KaraFun Features |
 | More KaraFun options | A menu next to Find on KaraFun (only appears when [Tonight](Tonight) is on and the song isn't already queued) offering **Add to Tonight & Find** — adds the song to tonight's set, then opens the same KaraFun search | Same as Find on KaraFun |
 
 All three open **outside the app** — in your phone's browser, or a matching installed app (the YouTube or Spotify app, if you have it) — never inside KHost Cue itself. If nothing on the device can handle the link, it doesn't open; there's no error message.

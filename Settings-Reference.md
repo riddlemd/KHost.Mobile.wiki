@@ -39,7 +39,7 @@ Every toggle and dial in **Settings** (⋮ menu → Settings), grouped into the 
 
 | Setting | Default | What it does |
 |---|---|---|
-| Enable "Find on KaraFun" Button | On | Search the active venue's KaraFun catalogue. Needs a KaraFun ID on that venue. See [Venues](Venues). |
+| Enable KaraFun Features | On | The "Find on KaraFun" button on a song, a venue's catalog button and QR code, and the KaraFun ID field when you edit a venue. Off hides all of them; venues keep any ID already saved. See [Venues](Venues). |
 
 ## Venues
 
