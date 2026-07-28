@@ -17,7 +17,7 @@ Every toggle and dial in **Settings** (⋮ menu → Settings), grouped into the 
 | ↳ Skip songs I've sung today | On | (Shown only when Surprise me is on.) If that rules out everything, it picks from the whole list anyway. |
 | ↳ Favour songs I sing well | On | (Shown only when Surprise me is on.) No helper text in the app; weights the draw toward songs you rate well. |
 | ↳ Only songs I've never sung | Off | (Shown only when Surprise me is on.) No helper text in the app; restricts the draw to songs with no logged performances. |
-| ↳ Only favourites | Off | (Shown only when Surprise me is on.) No helper text in the app; restricts the draw to favorited songs. |
+| ↳ Only my favorites | Off | (Shown only when Surprise me is on.) No helper text in the app; restricts the draw to favorited songs. |
 | ↳ Draw only from filtered songs | On | (Shown only when Surprise me is on.) No helper text in the app; draws from the list as currently filtered on My Songs, rather than your whole list. |
 | Float favorites to the top | On | Keep favorites above the rest, whatever the sort. |
 | Confirm before deleting a song | Off | Ask before a swipe removes a song. Off leaves Undo as the only way back. |

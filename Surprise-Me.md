@@ -32,14 +32,14 @@ These live under **Settings → My Songs**, right below the "Surprise me" toggle
 | **Skip songs I've sung today** | On | Leaves out any song you've already logged a performance for today. If that rules out everything, it picks from the whole list anyway. |
 | **Favour songs I sing well** | On | Weights the draw toward songs with a higher "how it went" star, instead of every song having an equal chance. A song with no rating history counts as your list's average — and even a poorly-rated song always keeps some chance of being picked. |
 | **Only songs I've never sung** | Off | Sticks to songs with no performance history at all. |
-| **Only favourites** | Off | Sticks to songs you've starred. |
+| **Only my favorites** | Off | Sticks to songs you've starred. |
 | **Draw only from filtered songs** | On | Picks only from whatever your current search box and "More filters" sheet are showing, rather than your whole list. Turn it off to draw from everything, regardless of what's on screen. |
 
 Each of the four narrowing rules (everything except "Favour songs I sing well," which only affects weighting) is skipped **on its own** if turning it on would leave nothing left to draw from — so one overly-strict rule doesn't cancel the whole roll, it gets quietly ignored for that draw.
 
 ## How the rules combine
 
-"Draw only from filtered songs" decides the starting pool — either what's currently on screen or your entire list. From there, the remaining rules narrow that pool one after another: favourites-only, then never-sung-only, then skip-sung-today, each working on what's left after the one before it. Once narrowing is done, "Favour songs I sing well" decides how the actual pick is made from what remains — see below.
+"Draw only from filtered songs" decides the starting pool — either what's currently on screen or your entire list. From there, the remaining rules narrow that pool one after another: favorites-only, then never-sung-only, then skip-sung-today, each working on what's left after the one before it. Once narrowing is done, "Favour songs I sing well" decides how the actual pick is made from what remains — see below.
 
 The one case that can leave truly nothing to pick from is "Draw only from filtered songs" combined with a search or filter that matches zero songs — since there's no fallback pool to widen out to, a roll in that state does nothing.
 
@@ -55,8 +55,6 @@ The same five rules live in two places, and changing one updates the other immed
 - **Settings → My Songs**, listed inline below "Enable 'Surprise me' Button."
 
 Press-and-hold has no equivalent gesture for anyone using assistive technology, so the same controls are reachable through Settings as well.
-
-> Note: the press-and-hold sheet phrases two of these slightly differently on screen — "Only my favourites" (instead of "Only favourites") and "Stick to my current filters" (instead of "Draw only from filtered songs"). Same rule, same setting — worded differently depending on where you're looking at it.
 
 ## See also
 
