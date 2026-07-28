@@ -1,6 +1,6 @@
 # UI components
 
-Developer-facing reference for the shared Razor components and JS interop modules under `src/KHost.Mobile.UI/Components/` and `src/KHost.Mobile.UI/wwwroot/js/`. For the conventions these follow, see [Conventions](Conventions); for the app shell's data flow, see [Architecture](Architecture).
+Developer-facing reference for the shared Razor components under `src/KHost.Mobile.UI/Components/` and the JS interop modules under `src/KHost.Mobile/wwwroot/js/`. `KHost.Mobile.UI` is a plain `net10.0` Razor class library with no MAUI workload — a component there physically cannot reference a MAUI type, so any platform capability (haptics, location, link launching, …) arrives only as an `Abstractions` interface, implemented by a `Maui*` adapter one layer down in the `KHost.Mobile` head. `AlbumArtService` lives in the same library, alongside the components. For the conventions these follow, see [Conventions](Conventions); for the app shell's data flow, see [Architecture](Architecture).
 
 ## Component inventory
 
@@ -69,7 +69,7 @@ Two constraints the CSS enforces, both about whether a phone can actually read t
 - **Sized in module units.** `QrCodeService.ToSvg` emits a `viewBox` measured in modules with the spec's
   4-module quiet zone and no pixel width/height, so `.qr-code` scales it with CSS instead of re-encoding per size.
 
-## JS interop modules (`wwwroot/js/`)
+## JS interop modules (`src/KHost.Mobile/wwwroot/js/`)
 
 | File | Global | `register(...)` signature | `[JSInvokable]` callbacks | Used by |
 |---|---|---|---|---|
@@ -132,7 +132,7 @@ One pointer-event state machine, event-delegated on a stable container, serving 
 
 ## Theming & CSS
 
-`wwwroot/app.css` defines `--kh-` design tokens on `:root` (`--kh-primary`, `--kh-bg`, `--kh-surface`, `--kh-text`, `--kh-border`, `--kh-danger`, `--kh-warn`, `--kh-star-hot`/`--kh-star-cool`, `--kh-shadow`, etc.), consumed everywhere instead of hardcoded colors — the file's own comment calls out `color-mix()` on the primary token rather than a hardcoded `rgba()`, since the primary is overridden per-singer at runtime.
+`src/KHost.Mobile/wwwroot/app.css` defines `--kh-` design tokens on `:root` (`--kh-primary`, `--kh-bg`, `--kh-surface`, `--kh-text`, `--kh-border`, `--kh-danger`, `--kh-warn`, `--kh-star-hot`/`--kh-star-cool`, `--kh-shadow`, etc.), consumed everywhere instead of hardcoded colors — the file's own comment calls out `color-mix()` on the primary token rather than a hardcoded `rgba()`, since the primary is overridden per-singer at runtime.
 
 **Light/dark**: the base `:root` values are light. A `@media (prefers-color-scheme: dark)` block scoped to `:root:not([data-theme])` supplies the dark palette when the OS asks for dark *and* the user hasn't picked explicitly. `:root[data-theme="dark"]` supplies the same values for an explicit choice (no `[data-theme="light"]` block needed — the unscoped `:root` is already light, and the dark media query excludes anything with `[data-theme]` set). `js/theme.js` drives `data-theme` and persists the choice to `localStorage['kh-theme']`; an inline script in `index.html`'s `<head>` applies the stored value before first paint to avoid a flash — keep both in sync on the storage key if it ever changes.
 
@@ -158,7 +158,7 @@ Every press-and-hold and swipe in the app has a **reachable, tappable equivalent
 Follow the pattern in [Conventions](Conventions) → "Pattern: Blazor component":
 
 1. **Single-file `.razor`** — no code-behind, no scoped `.razor.css`. All styling goes in `wwwroot/app.css` using the `--kh-` tokens and BEM naming.
-2. **`@inject`**, never `[Inject]`; give injected services short semantic field names (`Store`, `Settings`, `JS`) matching the rest of the codebase.
+2. **`@inject`**, never `[Inject]`; give injected services short semantic field names (`Store`, `Settings`, `JS`) matching the rest of the codebase. Reach for the small stateless helper interfaces the same way — `ITimeFormatter`, `IRatingScorer`, `ISurprisePicker`, `ISongLinkBuilder`, `IKaraFunVenueUrlParser`, `IDateTimeInputConverter`, `ISingerProfileCodec` — rather than a static call, since this project can't see their `Infrastructure`/`Clients` implementations directly.
 3. Wrap **`Sheet.razor`** if it's a bottom sheet — don't hand-roll `khSheet.register`/`setLock`. Pass `Open`/`OnClose`, and `OnSwipeDismiss` only if a pull-down should mean something other than "close".
 4. Load data in `OnInitializedAsync`; if subscribing to a store's `Changed` (or an `IAppSession` event), implement `IDisposable` and unsubscribe.
 5. Any JS interop goes in `OnAfterRenderAsync` behind a bind-once flag; if it registers `[JSInvokable]` callbacks, own a `DotNetObjectReference<T>` and dispose it.

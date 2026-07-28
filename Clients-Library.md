@@ -4,8 +4,9 @@
 
 ## The library's contract
 
-- **`net10.0`, zero package references, no MAUI.** Pure BCL (`System.Net.Http`, `System.Text.Json`, `System.Text.RegularExpressions`).
-- A platform MAUI head can reference a plain `net10.0` library, but not the reverse. Keeping the boundary one-directional is why `HttpClient` is *injected* into every client type rather than `new`'d — base address, default headers, and logging are all configured at the DI registration site in `src/KHost.Mobile.UI/MauiProgram.cs`, not inside the library.
+- **`net10.0`, no MAUI.** References `Microsoft.Extensions.Http`, so the library can register its own typed `HttpClient`s; otherwise pure BCL (`System.Net.Http`, `System.Text.Json`, `System.Text.RegularExpressions`).
+- **Every service implementation is `internal sealed`** — `ITunesTrackMetadataLookup`, `DeezerCoverArtLookup`, `DeezerSpellingSuggestionLookup`, `LrcLibLyricsClient`, `GitHubReleaseClient`, `SpotifyImportService`, `YouTubeMusicImportService`. Only the Abstractions interfaces, result types and exceptions are public, so a caller names the capability and never learns which vendor answered. Most parsers/matchers follow suit as `internal static` (`ITunesResponseParser`, `DeezerCoverArtParser`, `DeezerSuggestionParser`, `DeezerArtistMatcher`, `LrcLibResponseParser`, `GitHubReleaseParser`, `VersionTag`, every `Matching/` type) — the Spotify/YouTube Music playlist-URL and embed parsers (`SpotifyPlaylistUrl`, `SpotifyEmbedParser`, `YouTubeMusicPlaylistUrl`, `YouTubeMusicPlaylistParser`) stay `public`. `KHost.Mobile.Clients.csproj` grants `<InternalsVisibleTo>` to both `KHost.Mobile.UnitTests` and `KHost.Mobile.IntegrationTests`, which is how the internal parsers stay reachable by test.
+- A platform MAUI head can reference a plain `net10.0` library, but not the reverse. Keeping the boundary one-directional is why `HttpClient` is *injected* into every client type rather than `new`'d — via `AddKHostClients` (`src/KHost.Mobile.Clients/Project.cs`), the library's own registration extension. A head calls it once, passing the `User-Agent` string (the library can't read the app's own version) and an optional `configureHandler` callback the head uses to chain its own logging handler onto every client — the library itself does no logging.
 - See [Architecture](Architecture) for how this library sits in the overall layering, and [Conventions](Conventions) for the house style these patterns are drawn from (`AGENTS.md` → "Pattern: client backend").
 
 ## The per-feature pattern
@@ -19,7 +20,7 @@
 | `FooParser` (static) | "Pure — no network." Turns a response string into the DTO. Manual `JsonDocument` traversal — no reflection serializer (that's the host's convention, `System.Text.Json` source-gen, not the client's). |
 | `FooException` | One `sealed class FooException(string message, Exception? inner = null) : Exception(message, inner)` per feature, message written to be shown directly in the UI. |
 
-Registered as a typed client in `MauiProgram.cs`: `builder.Services.AddHttpClient<IFoo, Foo>(...).AddHttpMessageHandler<LoggingHttpMessageHandler>()`.
+Registered as a typed client inside `AddKHostClients` (`src/KHost.Mobile.Clients/Project.cs`): `Add(services.AddHttpClient<IFoo, Foo>(...))`, where the local `Add` helper runs whatever `configureHandler` the host passed in. The host calls `AddKHostClients` once, from `src/KHost.Mobile/MauiProgram.cs`: `builder.Services.AddKHostClients(userAgent, http => http.AddHttpMessageHandler<LoggingHttpMessageHandler>())`.
 
 ## Service table
 
@@ -83,7 +84,7 @@ https://api.deezer.com/search?q={artist} {title}&limit=10
 
 ## LRCLIB lyrics (`LrcLib/LrcLibLyricsClient.cs`)
 
-Base address (`https://lrclib.net/`) and the fair-use-required `User-Agent` are set once at DI registration in `MauiProgram.cs`, not in the library:
+Base address (`https://lrclib.net/`) and the fair-use-required `User-Agent` are set once, inside `AddKHostClients` (`src/KHost.Mobile.Clients/Project.cs`), using the `userAgent` string the host passes in — the header is built here, but the version string behind it comes from the host, which is the only side that can read the app's own version:
 
 ```
 api/search?q={artist} {title}
@@ -117,7 +118,7 @@ Backend: the **public playlist page** (`music.youtube.com/playlist?list={id}`), 
 
 ## GitHub Releases update check (`GitHub/GitHubReleaseClient.cs`)
 
-Base address (`https://api.github.com/`), `User-Agent`, and `Accept: application/vnd.github+json` are set at DI registration (GitHub's REST API rejects a request with no `User-Agent`).
+Base address (`https://api.github.com/`), `User-Agent`, and `Accept: application/vnd.github+json` are set the same way, inside `AddKHostClients` (GitHub's REST API rejects a request with no `User-Agent`).
 
 ```
 repos/riddlemd/KHost.Mobile/releases?per_page=20
@@ -126,7 +127,7 @@ repos/riddlemd/KHost.Mobile/releases?per_page=20
 - Newest ~20 releases (already newest-first) is enough to find the highest version.
 - `GitHubReleaseParser.ParseNewest` skips `draft` releases but **keeps pre-releases** (every current build is a preview). It re-derives the max by parsing each `tag_name` into a `System.Version` rather than trusting the feed's declared order. The parsing is `VersionTag.TryParse` (`GitHub/VersionTag.cs`), which strips a leading `v`/`V` and any `-prerelease`/`+build` suffix — `v0.4.0-beta.1` → `0.4.0`. It is internal to this folder: a release tag is a GitHub convention, and nothing else in the app produces one.
 - `ReleaseInfo.Version` is the already-parsed `System.Version`, not the raw tag, so a caller compares rather than re-parses.
-- **The app's own version is parsed by a different rule.** `AppVersion.TryParse` (`src/KHost.Mobile.Infrastructure/Logic/`) reads `ApplicationDisplayVersion` and ignores a `-prerelease`/`+build` suffix — a suffixed `versionName` is ordinary on an Android dev build, and refusing one would silently disable the update check on exactly those builds — but it does **not** strip a leading `v`, because that is a git-tag convention and iOS requires `CFBundleShortVersionString` to be period-separated digits. The two-line overlap with `VersionTag` stays duplicated rather than shared: `VersionTag` is internal to Clients, which sits below Infrastructure, so sharing it would invert the layering.
+- **The app's own version is parsed by a different rule.** `IAppVersionParser`/`AppVersionParser` (`src/KHost.Mobile.Infrastructure/Logic/AppVersionParser.cs`, injected — `MauiAppUpdateService` takes it via its primary constructor) reads `ApplicationDisplayVersion` and ignores a `-prerelease`/`+build` suffix — a suffixed `versionName` is ordinary on an Android dev build, and refusing one would silently disable the update check on exactly those builds — but it does **not** strip a leading `v`, because that is a git-tag convention and iOS requires `CFBundleShortVersionString` to be period-separated digits. The two-line overlap with `VersionTag` stays duplicated rather than shared: `VersionTag` is internal to Clients, which sits below Infrastructure, so sharing it would invert the layering.
 - **Never throws** — a network/HTTP failure or empty/unparseable feed all return `null` ("nothing new"), matching the update check's best-effort nature; the user-facing switch is Settings → *"Enable Update Notifications"*.
 
 ## `Matching/` — shared suggestion algorithm
@@ -184,9 +185,9 @@ catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
 
 ## Logging: none in this library
 
-`KHost.Mobile.Clients` currently has no logging — no `ILogger<T>`, no log calls. Logging happens in Infrastructure and the UI head:
+`KHost.Mobile.Clients` currently has no logging — no `ILogger<T>`, no log calls. Logging happens in Infrastructure and the app head:
 
-- `src/KHost.Mobile.Infrastructure/Diagnostics/LoggingHttpMessageHandler.cs` is a `DelegatingHandler` chained onto every typed client in `MauiProgram.cs` (`.AddHttpMessageHandler<LoggingHttpMessageHandler>()`). It logs method/URL at `Information` on the way out, status/elapsed time at `Information` on the way back, and (only when `Debug` is enabled, and only for a textual content type — never an image download) a truncated response body at `Debug` (capped at 4000 chars via `MaxBodyChars`, buffered up to `MaxBufferBytes` = 1 MiB before it's skipped).
+- `src/KHost.Mobile.Infrastructure/Diagnostics/LoggingHttpMessageHandler.cs` is a `DelegatingHandler` chained onto every typed client via the `configureHandler` callback `src/KHost.Mobile/MauiProgram.cs` passes to `AddKHostClients` (`http => http.AddHttpMessageHandler<LoggingHttpMessageHandler>()`). It logs method/URL at `Information` on the way out, status/elapsed time at `Information` on the way back, and (only when `Debug` is enabled, and only for a textual content type — never an image download) a truncated response body at `Debug` (capped at 4000 chars via `MaxBodyChars`, buffered up to `MaxBufferBytes` = 1 MiB before it's skipped).
 - This is the one logging seam because it captures what the **native platform HTTP stack** actually sent/received on-device (Android `HttpClientHandler` → OkHttp), which a desktop reproduction of the library's own logging could miss.
 - Providers/filters are `#if DEBUG`-gated in `MauiProgram.cs` — Debug build routes to logcat via `AndroidLogcatLoggerProvider`; Release stays quiet.
 
@@ -194,10 +195,10 @@ catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
 
 1. Create the feature folder under `src/KHost.Mobile.Clients/` (folder name = namespace).
 2. Write `IFoo` (interface, documents the "no result" vs. exception contract) and `FooException` (`sealed class FooException(string message, Exception? inner = null) : Exception(message, inner)`).
-3. Write `Foo` — primary constructor takes `HttpClient httpClient` (and any `I*Options` bridge type the library needs but can't read from `IAppSettings` directly, mirroring `ILookupOptions`). HTTP + status-code mapping only; delegate parsing to a static parser.
-4. Write `FooParser` — `static`, "pure — no network," manual `JsonDocument` traversal via the `Json/JsonElementExtensions.cs` helpers (`Str`/`Bool`/`Prop`), tolerant of an unexpected shape (skip, don't throw).
-5. Register it in `MauiProgram.cs`: `builder.Services.AddHttpClient<IFoo, Foo>(http => { /* base address, headers */ }).AddHttpMessageHandler<LoggingHttpMessageHandler>();` — base address/headers go here, never inside the library.
-6. Add unit tests under `tests/KHost.Mobile.UnitTests/` for the parser (pure, no network — the bulk of coverage) and a lightweight test for the service's error-mapping (rate-limit/HTTP-error → the right exception). See [Building & testing](Building-and-Testing).
+3. Write `Foo` — `internal sealed`, primary constructor takes `HttpClient httpClient` (and any `I*Options` bridge type the library needs but can't read from `IAppSettings` directly, mirroring `ILookupOptions`). HTTP + status-code mapping only; delegate parsing to a static parser.
+4. Write `FooParser` — `internal static`, "pure — no network," manual `JsonDocument` traversal via the `Json/JsonElementExtensions.cs` helpers (`Str`/`Bool`/`Prop`), tolerant of an unexpected shape (skip, don't throw).
+5. Register it inside `AddKHostClients` (`src/KHost.Mobile.Clients/Project.cs`): `Add(services.AddHttpClient<IFoo, Foo>(http => { /* base address, headers */ }))` — base address/headers go here, inside the library; the host's `configureHandler` (chaining `LoggingHttpMessageHandler`) reaches every client through the `Add` helper without this file naming it.
+6. Add unit tests under `tests/KHost.Mobile.UnitTests/` for the parser (pure, no network — the bulk of coverage) and a lightweight test for the service's error-mapping (rate-limit/HTTP-error → the right exception). `Foo`/`FooParser` being `internal` still reaches the test project via `KHost.Mobile.Clients.csproj`'s `<InternalsVisibleTo>`. See [Building & testing](Building-and-Testing).
 
 ```csharp
 // src/KHost.Mobile.Clients/Foo/IFoo.cs
@@ -213,7 +214,7 @@ public sealed class FooException(string message, Exception? innerException = nul
     : Exception(message, innerException);
 
 // src/KHost.Mobile.Clients/Foo/Foo.cs
-public sealed class Foo(HttpClient httpClient) : IFoo
+internal sealed class Foo(HttpClient httpClient) : IFoo
 {
     public async Task<FooResult?> LookupAsync(string query, CancellationToken cancellationToken = default)
     {
@@ -242,7 +243,7 @@ public sealed class Foo(HttpClient httpClient) : IFoo
 }
 
 // src/KHost.Mobile.Clients/Foo/FooParser.cs
-public static class FooParser
+internal static class FooParser
 {
     public static FooResult? Parse(string json)
     {

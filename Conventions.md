@@ -20,7 +20,7 @@ The house style lives in two places: `.editorconfig` (mechanical, enforced by th
 | Async methods end in `Async` | naming rule `async_methods_end_in_async` (**suggestion**, not warning) |
 | Indentation: 4 spaces (C#, Razor); 2 spaces (json/yml/css/js/html/xml/csproj/slnx) | `[*]` / per-glob sections |
 
-Everything below that isn't in that table — folder-equals-namespace, `sealed` on every concrete type, `sealed record` vs. mutable `class`, primary-constructor parameter usage, logging levels, comment style, the three named patterns — is convention a reviewer checks by reading the diff, not something the compiler flags. Match the surrounding code.
+Everything below that isn't in that table — folder-equals-namespace, `sealed` on every concrete type, `sealed record` vs. mutable `class`, primary-constructor parameter usage, logging levels, comment style, the named patterns — is convention a reviewer checks by reading the diff, not something the compiler flags. Match the surrounding code.
 
 ## Language & style
 
@@ -48,7 +48,7 @@ Everything below that isn't in that table — folder-equals-namespace, `sealed` 
 
   ```csharp
   // src/KHost.Mobile.Infrastructure/Services/AlbumArtCache.cs
-  public sealed class AlbumArtCache(IAppDataDirectory paths, IHttpClientFactory httpFactory, ILogger<AlbumArtCache>? logger = null) : IAlbumArtCache
+  internal sealed class AlbumArtCache(IAppDataDirectory paths, IHttpClientFactory httpFactory, IAtomicFileWriter? writer = null, ILogger<AlbumArtCache>? logger = null) : IAlbumArtCache
   {
       private readonly string _dir = Path.Combine(paths.AppDataDirectory, "album-art");
   ```
@@ -85,7 +85,7 @@ Everything below that isn't in that table — folder-equals-namespace, `sealed` 
 ## Errors, logging & docs
 
 - **Best-effort external ops swallow and degrade** — link launch, update check, cover-art fallback. "No result found" returns `null`, it never throws; only a genuine network/HTTP failure throws a domain exception.
-- **Logging lives in `KHost.Mobile.Infrastructure` and `KHost.Mobile.UI`**; `KHost.Mobile.Clients` currently has none (see [External services](Clients-Library)), and `KHost.Mobile.Abstractions` takes no package reference at all. Inject `ILogger<T>` via the constructor. On the JSON stores and caches it's an **optional, defaulted** parameter with a `NullLogger<T>.Instance` fallback, so the integration tests can `new` them without a logging stack:
+- **Logging lives in `KHost.Mobile.Infrastructure`, `KHost.Mobile.UI` and the `KHost.Mobile` head**; `KHost.Mobile.Clients` has none (see [External services](Clients-Library)), and `KHost.Mobile.Abstractions` takes no package reference at all. Inject `ILogger<T>` via the constructor. On the JSON stores, caches and the small `Logic`/`Search` helpers it's an **optional, defaulted** parameter with a `NullLogger<T>.Instance` fallback, so the integration tests can `new` them without a logging stack:
 
   ```csharp
   // src/KHost.Mobile.Infrastructure/Services/AlbumArtCache.cs
@@ -93,9 +93,12 @@ Everything below that isn't in that table — folder-equals-namespace, `sealed` 
 
   // A JsonFileStore<T> subclass resolves the fallback in its base(...) call instead;
   // the base exposes it as the `Log` property.
-  public JsonFileSingerStore(IAppDataDirectory paths, ILogger<JsonFileSingerStore>? logger = null)
-      : base(logger ?? NullLogger<JsonFileSingerStore>.Instance)
+  public JsonFileSingerStore(IAppDataDirectory paths, ILogger<JsonFileSingerStore>? logger = null, IAtomicFileWriter? writer = null,
+      ISingerFileNames? names = null)
+      : base(logger ?? NullLogger<JsonFileSingerStore>.Instance, writer)
   ```
+
+  Every small Infrastructure helper (`RatingScorer`, `SurprisePicker`, `TimeFormatter`, `AppVersionParser`, `DateTimeInputConverter`, `SingerProfileCodec`, `SongLinkBuilder`, `KaraFunVenueUrlParser`) takes the same optional `ILogger<T>?` even where it doesn't log yet — the constructor seam exists up front so adding a log line later never means touching every call site.
 
 - **Structured messages, named placeholders — never string interpolation:**
 
@@ -105,11 +108,11 @@ Everything below that isn't in that table — folder-equals-namespace, `sealed` 
   ```
 
 - **Levels**: `Debug` for routine flow (store load/save, a lookup's start/outcome), `Information` for notable one-offs (an import count, every outbound HTTP request/response), `Warning` for a swallowed/degraded failure (corrupt file, failed cover download, a lookup that will retry).
-- **`LoggingHttpMessageHandler`** (`src/KHost.Mobile.Infrastructure/Diagnostics/`) is chained onto every typed `HttpClient` in `MauiProgram` — the one seam that captures what the native platform HTTP stack actually sent/received on-device:
+- **`LoggingHttpMessageHandler`** (`src/KHost.Mobile.Infrastructure/Diagnostics/`) is chained onto every typed `HttpClient` — the one seam that captures what the native platform HTTP stack actually sent/received on-device. `KHost.Mobile.Clients` does no logging itself, so `Project.cs`'s `AddKHostClients` takes a `configureHandler` callback and `MauiProgram.cs` passes the one that attaches it:
 
   ```csharp
-  builder.Services.AddHttpClient<ILyricsLookup, LrcLibLyricsClient>(http => { ... })
-      .AddHttpMessageHandler<LoggingHttpMessageHandler>();
+  // src/KHost.Mobile/MauiProgram.cs
+  builder.Services.AddKHostClients(userAgent, http => http.AddHttpMessageHandler<LoggingHttpMessageHandler>());
   ```
 
 - **Providers + filters are `#if DEBUG`-gated** in `MauiProgram` (Debug build → logcat via a custom `KHostCue`-tagged logger on Android; Release stays quiet).
@@ -134,17 +137,17 @@ if (response.StatusCode == HttpStatusCode.NotFound)
     return null;
 ```
 
-## The three named patterns
+## The named patterns
 
 Each pattern has a fixed shape used throughout the codebase. Skeletons only — see the linked pages for the full picture.
 
-**Local store** — `IFooStore` (in Abstractions) + `JsonFileFooStore` (in Infrastructure), singleton in `MauiProgram`. The base class owns the gate, the cache, the crash-safe write and the corrupt-file quarantine; a subclass supplies only which file and which serializer context:
+**Local store** — `IFooStore` (in Abstractions) + `JsonFileFooStore` (`internal sealed` in Infrastructure), singleton via `Project.cs`'s `AddKHostInfrastructure()`. The base class owns the gate, the cache, the crash-safe write and the corrupt-file quarantine; a subclass supplies only which file and which serializer context:
 
 ```csharp
-public sealed class JsonFileFooStore : JsonFileStore<Foo>, IFooStore
+internal sealed class JsonFileFooStore : JsonFileStore<Foo>, IFooStore
 {
-    public JsonFileFooStore(IAppDataDirectory paths, ILogger<JsonFileFooStore>? logger = null)
-        : base(logger ?? NullLogger<JsonFileFooStore>.Instance)
+    public JsonFileFooStore(IAppDataDirectory paths, ILogger<JsonFileFooStore>? logger = null, IAtomicFileWriter? writer = null)
+        : base(logger ?? NullLogger<JsonFileFooStore>.Instance, writer)
         => _filePath = Path.Combine(paths.AppDataDirectory, "foos.json");
 
     protected override JsonTypeInfo<List<Foo>> TypeInfo => FooJsonContext.Default.ListFoo;
@@ -157,14 +160,14 @@ public sealed class JsonFileFooStore : JsonFileStore<Foo>, IFooStore
 }
 ```
 
-A per-singer store also overrides `CurrentKey` (the active singer), and one needing a one-time on-disk migration overrides `OnLoadedAsync`. If the in-memory shape isn't the stored list — only `JsonFileLyricsCache`, which is keyed — derive from the two-parameter `JsonFileStore<TItem, TCache>` and supply `Project`/`Flatten`.
+A per-singer store also overrides `CurrentKey` (the active singer), and one needing a one-time on-disk migration overrides `OnLoadedAsync`. If the in-memory shape isn't the stored list — only `JsonFileLyricsCache`, which is keyed — derive from the two-parameter `JsonFileStore<TItem, TCache>` and supply `Project`/`Flatten`. `IFooStore` is the only thing a consumer outside Infrastructure ever names; the store class itself is `internal`.
 
 See [Data storage](Data-Storage).
 
-**Client backend** (`KHost.Mobile.Clients`) — MAUI-free, injected `HttpClient`, parsing isolated in a static parser class:
+**Client backend** (`KHost.Mobile.Clients`) — MAUI-free, `internal sealed`, injected `HttpClient`, parsing isolated in a static parser class:
 
 ```csharp
-public sealed class LrcLibLyricsClient(HttpClient httpClient) : ILyricsLookup
+internal sealed class LrcLibLyricsClient(HttpClient httpClient) : ILyricsLookup
 {
     public async Task<LyricsResult?> FetchAsync(string title, string artist, CancellationToken cancellationToken = default)
     {
@@ -174,6 +177,26 @@ public sealed class LrcLibLyricsClient(HttpClient httpClient) : ILyricsLookup
 ```
 
 See [External services](Clients-Library).
+
+**Project.cs** — every project with implementations to register exposes exactly one `public static class Project` holding a single DI extension method, so a consumer wires up the project's interfaces without ever naming a concrete type:
+
+```csharp
+// src/KHost.Mobile.Infrastructure/Project.cs
+public static class Project
+{
+    public static IServiceCollection AddKHostInfrastructure(this IServiceCollection services)
+    {
+        services.AddSingleton<ISongListStore>(...);
+        services.AddSingleton<ITimeFormatter, TimeFormatter>();
+        // ...every store, cache and former-static helper this project owns.
+        return services;
+    }
+}
+```
+
+`KHost.Mobile.Infrastructure.Project.AddKHostInfrastructure()`, `KHost.Mobile.Clients.Project.AddKHostClients(userAgent, configureHandler)` and `KHost.Mobile.UI.Project.AddKHostUI()` are each called once from `src/KHost.Mobile/MauiProgram.cs`. The head still registers what only it can: `IAppDataDirectory` (needs the real `FileSystem.AppDataDirectory`), the platform-conditional `IQrScanner`, the `Maui*` adapters, and the named `"album-art"` `HttpClient`.
+
+See [Architecture](Architecture) → Service inventory.
 
 **Blazor component** — single-file `.razor`, `@inject`, sheets wrap `Sheet.razor`, JS interop bound once behind a `_bound` flag in `OnAfterRenderAsync`:
 

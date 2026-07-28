@@ -8,18 +8,20 @@ Every JSON-backed store derives from **`JsonFileStore<TItem, TCache>`** (`src/KH
 
 - The `Gate` (a `SemaphoreSlim(1, 1)`) that serializes every public method.
 - The in-memory cache, and the rule that `LoadAsync`/`SaveAsync` **assume the caller already holds the gate**.
-- The crash-safe write (`.tmp` sibling + atomic rename, via `AtomicFile`) and the corrupt-file quarantine — a `JsonException` moves the bad bytes to a `.corrupt` sibling and the store starts empty rather than crashing.
+- The crash-safe write (`.tmp` sibling + atomic rename, via the injected `IAtomicFileWriter`) and the corrupt-file quarantine — a `JsonException` moves the bad bytes to a `.corrupt` sibling and the store starts empty rather than crashing.
 - The `Changed` event, raised through `RaiseChanged()` **after** the gate is released and **only when something actually changed**.
+
+The store classes themselves (`JsonFileSongListStore`, `JsonFileTonightStore`, `JsonFileSingerStore`, `JsonFileVenueStore`, `JsonFileLyricsCache`, `AtomicFileWriter`, `SingerFileNames`) are `internal sealed` — `KHost.Mobile.Infrastructure.csproj` grants `<InternalsVisibleTo>` to both `KHost.Mobile.UnitTests` and `KHost.Mobile.IntegrationTests`, which is how the integration suite drives them directly while every other project sees only the `I*` interface in Abstractions.
 
 A subclass supplies which file, which serializer context, and a label for log lines. Most stores cache the stored list as-is and use the one-parameter `JsonFileStore<T>`:
 
 ```csharp
-public sealed class JsonFileFooStore : JsonFileStore<Foo>, IFooStore
+internal sealed class JsonFileFooStore : JsonFileStore<Foo>, IFooStore
 {
     private readonly string _filePath;
 
-    public JsonFileFooStore(IAppDataDirectory paths, ILogger<JsonFileFooStore>? logger = null)
-        : base(logger ?? NullLogger<JsonFileFooStore>.Instance)
+    public JsonFileFooStore(IAppDataDirectory paths, ILogger<JsonFileFooStore>? logger = null, IAtomicFileWriter? writer = null)
+        : base(logger ?? NullLogger<JsonFileFooStore>.Instance, writer)
         => _filePath = Path.Combine(paths.AppDataDirectory, "foo.json");
 
     protected override JsonTypeInfo<List<Foo>> TypeInfo => FooJsonContext.Default.ListFoo;
@@ -59,9 +61,9 @@ Three optional overrides cover the stores that differ:
 
 **The per-singer write rule is enforced by the base**: `LoadAsync` records the key it read under, and `SaveAsync` writes to *that* key's path — never a freshly re-read active-singer id. A singer switch landing between a load and its write cannot put one singer's songs into another singer's file.
 
-Plus the source-gen context (see [Serialization](#serialization)) and a `builder.Services.AddSingleton<IFooStore, JsonFileFooStore>();` line in `MauiProgram.cs`.
+Plus the source-gen context (see [Serialization](#serialization)) and a `services.AddSingleton<IFooStore, JsonFileFooStore>();` line in `AddKHostInfrastructure` (`src/KHost.Mobile.Infrastructure/Project.cs`) — the registration has to live there, not in the head's `MauiProgram.cs`, because the store classes are `internal` and only their own project can name them.
 
-One DI wrinkle: `JsonFileSongListStore` is registered **twice** — once as itself, once as `ISongListStore` resolving to the same instance (`sp.GetRequiredService<JsonFileSongListStore>()`) — so callers that need the concrete type (the profile export/import path) and callers going through the interface share one singleton rather than getting two independent caches.
+One DI wrinkle: `JsonFileSongListStore` is registered **twice** in `AddKHostInfrastructure` — once as itself, once as `ISongListStore` resolving to the same instance (`sp.GetRequiredService<JsonFileSongListStore>()`) — so callers that need the concrete type (the profile export/import path) and callers going through the interface share one singleton rather than getting two independent caches.
 
 ## File inventory
 
@@ -75,8 +77,8 @@ Everything below lives under the app's private data directory (see [On-device pa
 | `venues.json` | `List<Venue>` — the shared venue list | `JsonFileVenueStore` | `VenueJsonContext` |
 | `lyrics-cache.json` | `List<LyricsCacheEntry>` (in memory: `Dictionary<string, LyricsCacheEntry>` keyed by trimmed, lowercased title+artist) | `JsonFileLyricsCache` | `LyricsCacheJsonContext` |
 | `album-art/<SHA-256 hex of source URL>` | raw cover-image bytes, one file per unique artwork URL (no extension) | `AlbumArtCache` | — binary blob, not JSON |
-| `<file>.tmp` | in-flight write; renamed over the target on success (see [Atomic writes](#atomic-writes)) | `AtomicFile.WriteAsync` | n/a |
-| `<file>.corrupt` | a file that failed to parse, moved aside instead of being silently overwritten | `AtomicFile.Quarantine` | n/a |
+| `<file>.tmp` | in-flight write; renamed over the target on success (see [Atomic writes](#atomic-writes)) | `AtomicFileWriter.WriteAsync` | n/a |
+| `<file>.corrupt` | a file that failed to parse, moved aside instead of being silently overwritten | `AtomicFileWriter.Quarantine` | n/a |
 
 Settings are **not** in this table — they use MAUI `Preferences`, a separate mechanism (see [Settings storage](#settings-storage)).
 
@@ -88,23 +90,25 @@ Import/Export (`src/KHost.Mobile.UI/Components/Pages/ImportExport.razor`, `src/K
 | Legacy songs-only file (**import only** — a bare array from an old export; the codec has no matching serializer, since the app now always exports the `SingerProfile` shape above) | bare `List<SongListItem>` | `SingerProfileCodec.ParseLegacySongs` | `SongListJsonContext` |
 | Venues export | bare `List<Venue>` | `SerializeVenues`/`ParseVenues` | `VenueJsonContext` |
 
+`SingerProfileCodec.Detect(json)` classifies a picked profile-import file by its JSON root — an object carrying a `Singer` property is `ProfileFileKind.Profile`, a bare array is `ProfileFileKind.LegacySongList`, anything else (or invalid JSON) is `ProfileFileKind.Invalid` — so the import page routes to `ParseProfile` or `ParseLegacySongs` without the caller re-parsing. `ProfileFileKind` (`src/KHost.Mobile.Abstractions/Models/ProfileFileKind.cs`) is a standalone enum, alongside every other persisted model.
+
 `SingerProfile` excludes the Tonight set (on-the-night, device-local), Venues (shared, exported separately) and Settings — a profile import/export moves *identity + wishlist* only.
 
 ## Per-singer namespacing
 
-The song-list and Tonight stores are namespaced per singer (`src/KHost.Mobile.Infrastructure/Logic/SingerDataFiles.cs`):
+The song-list and Tonight stores are namespaced per singer through the injected **`ISingerFileNames`** (`src/KHost.Mobile.Abstractions/Services/ISingerFileNames.cs`, implemented by `internal sealed class SingerFileNames` in `src/KHost.Mobile.Infrastructure/Logic/SingerFileNames.cs`):
 
 ```csharp
-public static string SongList(Guid singerId) => $"song-list-{singerId:N}.json";
-public static string Tonight(Guid singerId) => $"tonight-{singerId:N}.json";
+string SongList(Guid singerId) => $"song-list-{singerId:N}.json";
+string Tonight(Guid singerId) => $"tonight-{singerId:N}.json";
 ```
 
-`{singerId:N}` is the **dash-less** GUID format (`"N"`), e.g. `song-list-3fa85f6457174562b3fc2c963f66afa6.json`.
+`{singerId:N}` is the **dash-less** GUID format (`"N"`), e.g. `song-list-3fa85f6457174562b3fc2c963f66afa6.json`. `JsonFileSongListStore`, `JsonFileTonightStore` and `JsonFileSingerStore` (which migrates the legacy files in and deletes a removed singer's files) all take an optional `ISingerFileNames? names = null` constructor parameter, falling back to `new SingerFileNames()` — the same optional-DI-parameter shape as the logger and the clock.
 
 Both stores take an optional `IAppSession? session` in their constructor:
 
 - **With a session wired in** (the real app), `LoadAsync` reads `session.ActiveSingerId` and resolves the singer's own file via `PathFor(singerId)`. It caches `_loadedFor` alongside the in-memory list; a mismatch between `_loadedFor` and the current `ActiveSingerId` invalidates the cache and reloads. `SaveAsync` writes to `_loadedFor` (the singer the data was **loaded for**, captured before any `await`), never a freshly re-read `ActiveSingerId` — so a singer switch landing mid-operation can't write one singer's data into another singer's file.
-- **With no session** (`session is null` — the integration-test path, or pre-seed before any singer exists), `PathFor(null)` falls back to the legacy single-user file name (`SingerDataFiles.LegacySongList` = `"song-list.json"`, `LegacyTonight` = `"tonight.json"`).
+- **With no session** (`session is null` — the integration-test path, or pre-seed before any singer exists), `PathFor(null)` falls back to the legacy single-user file name (`SingerFileNames.LegacySongList` = `"song-list.json"`, `LegacyTonight` = `"tonight.json"`).
 - The store subscribes to `session.ActiveSingerChanged` and **re-raises its own `Changed` event** on a switch, so UI bound to `Changed` reloads the new singer's data exactly as it would after any mutation.
 
 `tests/KHost.Mobile.IntegrationTests/Infrastructure/Services/PerSingerStoreTests.cs` exercises this directly: two singers get independent lists and independent on-disk files, a switch fires `Changed` exactly once (not on a same-singer "switch"), and the session-less constructor falls back to `song-list.json`.
@@ -130,8 +134,8 @@ private static bool MigrateToPerformances(SongListItem item)
 
 ```csharp
 active = new Singer { Name = "Me", Color = SingerColors.Default, Order = 0 };
-MigrateLegacyFile(SingerDataFiles.LegacySongList, SingerDataFiles.SongList(active.Id));
-MigrateLegacyFile(SingerDataFiles.LegacyTonight, SingerDataFiles.Tonight(active.Id));
+MigrateLegacyFile(SingerFileNames.LegacySongList, _names.SongList(active.Id));
+MigrateLegacyFile(SingerFileNames.LegacyTonight, _names.Tonight(active.Id));
 ```
 
 `MigrateLegacyFile` is a guarded `File.Move`: it only runs when the source exists **and** the destination doesn't, so it can never clobber an already-migrated file and is safe to leave running on every seed check. A failed move (`IOException`/`UnauthorizedAccessException`) is logged and swallowed — the singer just starts empty rather than crashing the seed.
@@ -143,10 +147,10 @@ MigrateLegacyFile(SingerDataFiles.LegacyTonight, SingerDataFiles.Tonight(active.
 
 ## Atomic writes
 
-`src/KHost.Mobile.Infrastructure/Logic/AtomicFile.cs` gives every store crash-safe writes:
+`IAtomicFileWriter` (`src/KHost.Mobile.Abstractions/Services/IAtomicFileWriter.cs`), implemented by `internal sealed class AtomicFileWriter` (`src/KHost.Mobile.Infrastructure/Services/AtomicFileWriter.cs`), gives every store crash-safe writes. `JsonFileStore<TItem, TCache>` takes it as an optional constructor parameter (`IAtomicFileWriter? writer = null`, defaulting to `new AtomicFileWriter()`) and exposes it to subclasses as the protected `Writer` property:
 
 ```csharp
-public static async Task WriteAsync(string path, Func<Stream, Task> writeContents)
+public async Task WriteAsync(string path, Func<Stream, Task> writeContents)
 {
     var tmp = path + ".tmp";
     await using (var stream = File.Create(tmp))
@@ -157,7 +161,7 @@ public static async Task WriteAsync(string path, Func<Stream, Task> writeContent
 
 The `.tmp` file **must** sit in the same directory as the target so `File.Move` is a same-volume atomic rename, not a cross-volume copy. An app kill or power loss mid-write leaves only the `.tmp` file — the rename either completes (new data) or never happens (old data intact), so the previous good file always survives.
 
-`AtomicFile.Quarantine(path)` is the complementary half: when a file fails to *parse* on load, it's moved aside to `<file>.corrupt` rather than left in place to be silently clobbered by the next successful save — preserving the bad bytes for manual recovery. Best-effort (returns `false` on a locked/vanished file); the caller starts empty either way.
+`Writer.Quarantine(path)` is the complementary half: when a file fails to *parse* on load, it's moved aside to `<file>.corrupt` rather than left in place to be silently clobbered by the next successful save — preserving the bad bytes for manual recovery, and it **logs a warning** (`ILogger<AtomicFileWriter>`, optional/defaulted the same way as every store's logger) naming the file it quarantined, so a corrupt-file event leaves a breadcrumb instead of degrading silently. Best-effort (returns `false` on a locked/vanished file, logged as a second warning); the caller starts empty either way.
 
 ## Serialization
 
@@ -168,6 +172,8 @@ Every persisted type goes through a `System.Text.Json` **source-generation** con
 - Add `[JsonSerializable(typeof(List<Foo>))]` to the owning context (a new one, or an existing one if the type is naturally grouped — e.g. `SongListJsonContext` also declares `Performance` because it's nested inside `SongListItem`).
 - If the type is only ever serialized as a bare element inside another serialized type (like `Performance` inside `SongListItem`), the generator still needs its own `[JsonSerializable(typeof(Performance))]` line if anything serializes/deserializes it standalone (`SongListJsonContext` does, for exactly this reason).
 - Existing contexts, one per feature: `SongListJsonContext`, `TonightJsonContext`, `SingerJsonContext`, `VenueJsonContext`, `LyricsCacheJsonContext`, `ProfileJsonContext` (all in `src/KHost.Mobile.Infrastructure/Serialization/`).
+
+Not every type in `src/KHost.Mobile.Abstractions/Models/` needs a context — `RatingConfig`, `RatingContext` and `SurpriseOptions` are pure records built at read time from `IAppSettings` (see [Ratings & history](Ratings-and-History), [Surprise Me](Surprise-Me)), never written to a file of their own, so they carry no `[JsonSerializable]` entry.
 
 ## Settings storage
 
@@ -187,7 +193,7 @@ Consequences of that separate storage mechanism:
 **Album art is two layers**, not one:
 
 - **`Services/AlbumArtCache.cs`** (`IAlbumArtCache`, registered **singleton**) is the disk layer: each cover is a raw image file under `album-art/`, named by the SHA-256 hex hash of its source URL (no in-memory copy — a repeat request just re-opens the cheap on-disk file). `ClearAsync` deletes every file in the folder (Settings' "Clear album art"); `CountAsync` walks the folder
-  - Covers are written through `AtomicFile` (a `.tmp` sibling, then an atomic rename), the same as the JSON stores. "Is it cached?" is `File.Exists`, so a write torn by an app kill would leave a truncated image that counts as a cache **hit forever**: the card renders broken and never re-downloads. A failed atomic write never reaches the rename, so no target file exists and the next request fetches it again. The read path also treats a 0-byte file as not cached.
+  - Covers are written through `IAtomicFileWriter` (a `.tmp` sibling, then an atomic rename), the same as the JSON stores. "Is it cached?" is `File.Exists`, so a write torn by an app kill would leave a truncated image that counts as a cache **hit forever**: the card renders broken and never re-downloads. A failed atomic write never reaches the rename, so no target file exists and the next request fetches it again. The read path also treats a 0-byte file as not cached.
 - **`Services/AlbumArtService.cs`** (`IAlbumArtService`, registered **scoped** — it talks to the WebView through `IJSRuntime`, itself scoped per Blazor Hybrid WebView) is the in-memory layer on top: it owns a song-id → `blob:` object-URL map internally, but the UI never reads a URI directly — it calls the public `ViewFor(song)`, which returns an `AlbumArtView` (a ready `--kh-card-art: url('…')` CSS declaration, a `Loading` flag, or `AlbumArtView.None`) and, by asking, kicks off discovery/download/caching for a cover that isn't ready yet. (The private `UriFor(song)` helper behind `ViewFor` is what actually reads/populates that URL map.) This map is **not persisted** — it's rebuilt from the disk cache (or a fresh network lookup) as the UI re-requests covers, and is held until a singer switch, an edit, or a cache clear.
 
 **The in-memory map is capped, viewport-aware rather than keyed on the rendered card count** — My Songs keeps every scrolled-past card in the DOM and re-requests its cover on every render, so a cap keyed off rendered count would evict a cover and have the very next render immediately re-request it, forever. `wwwroot/js/art-visibility.js` runs one `IntersectionObserver` over every element carrying `data-art-song` and reports the on-screen set to `AlbumArtService.SetVisibleAsync`/`VisibleArtChanged`; nothing currently visible is ever evicted. Off-screen covers get `OffScreenCovers` (40) worth of headroom for scrolling back before `EvictOffScreenAsync` drops the longest-gone first. See `DEVELOPMENT.md` → Design notes for more.
@@ -232,9 +238,9 @@ public sealed class TempAppDataDirectory : IAppDataDirectory, IDisposable
 
 - `JsonFileSongListStoreTests.cs`, `JsonFileTonightStoreTests.cs`, `JsonFileSingerStoreTests.cs`, `JsonFileVenueStoreTests.cs`, `JsonFileLyricsCacheTests.cs`, `AlbumArtCacheTests.cs` — each store's own CRUD/corrupt-file/quarantine behavior.
 - `PerSingerStoreTests.cs` — the namespacing contract described above (independent files per singer, `Changed` on a real switch only, legacy-file fallback with no session).
-- `SingerDataFilesTests.cs` — the `{id:N}` file-naming helpers.
+- `SingerFileNamesTests.cs` — the `{id:N}` file-naming helpers.
 - `SingerProfileImportTests.cs` — the profile import/export round-trip (`SingerProfileCodec`).
-- `AtomicWriteTests.cs` — `AtomicFile`'s crash-safety contract directly.
+- `AtomicWriteTests.cs` — `AtomicFileWriter`'s crash-safety contract directly.
 
 The integration test project targets plain `net10.0` (no MAUI workload needed) and pulls in the MAUI-free source it covers (models, stores) via ordinary project references to `KHost.Mobile.Abstractions`, `.Common`, `.Infrastructure` and `.Clients` — none of which touch the MAUI workload. See [Building & testing](Building-and-Testing) for the run commands and the unit-vs-integration split.
 
