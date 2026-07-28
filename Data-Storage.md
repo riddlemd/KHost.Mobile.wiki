@@ -82,7 +82,7 @@ Everything below lives under the app's private data directory (see [On-device pa
 
 Settings are **not** in this table — they use MAUI `Preferences`, a separate mechanism (see [Settings storage](#settings-storage)).
 
-Import/Export (`src/KHost.Mobile.UI/Components/Pages/ImportExport.razor`, `src/KHost.Mobile.Infrastructure/Logic/SingerProfileCodec.cs`) writes/reads JSON too, but to a **user-chosen location** via the OS share/save picker, not into `AppDataDirectory`:
+Import/Export (`src/KHost.Mobile.UI/Components/Pages/ImportExport.razor`, `src/KHost.Mobile.Infrastructure/Services/SingerProfileCodec.cs`) writes/reads JSON too, but to a **user-chosen location** via the OS share/save picker, not into `AppDataDirectory`:
 
 | Export / import | Shape | Codec method | Serializer context |
 |---|---|---|---|
@@ -96,7 +96,7 @@ Import/Export (`src/KHost.Mobile.UI/Components/Pages/ImportExport.razor`, `src/K
 
 ## Per-singer namespacing
 
-The song-list and Tonight stores are namespaced per singer through the injected **`ISingerFileNames`** (`src/KHost.Mobile.Abstractions/Services/ISingerFileNames.cs`, implemented by `internal sealed class SingerFileNames` in `src/KHost.Mobile.Infrastructure/Logic/SingerFileNames.cs`):
+The song-list and Tonight stores are namespaced per singer through the injected **`ISingerFileNames`** (`src/KHost.Mobile.Abstractions/Services/ISingerFileNames.cs`, implemented by `internal sealed class SingerFileNames` in `src/KHost.Mobile.Infrastructure/Services/SingerFileNames.cs`):
 
 ```csharp
 string SongList(Guid singerId) => $"song-list-{singerId:N}.json";
