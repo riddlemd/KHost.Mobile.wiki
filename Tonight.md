@@ -30,7 +30,7 @@ Each row shows the song's title and artist, its position in the set, and — onc
 
 Tap a row's **✓**:
 
-- If **Settings → Singing & ratings → "Enable Performance Rating"** is on, a sheet opens: **"How did it go?"**, with the song's title, a row of stars, and the hint *"Tap a star to rate — or skip below"* that updates as you tap a star (**Not confident** → **Shaky** → **Okay** → **Confident** → **Nailed it**). There's also a note field (**"Add a note (optional)"**), a **Save** button (grayed out until you pick a star), and a **"Skip — just log that I sang it"** link below it. Save, Skip, and swiping the sheet away all log the performance — only the ✕ or tapping outside the sheet cancels and leaves the row unchecked.
+- If **Settings → Singing & ratings → "Enable Performance Rating"** is on, a sheet opens: **"How did it go?"**, with the song's title, a row of stars, and the hint *"Tap a star to rate — or skip below"* that updates as you tap a star (**Not confident** → **Shaky** → **Okay** → **Confident** → **Nailed it**). There's also a **When** field (set to right now, editable if you're logging it late), a note field (**"Add a note (optional)"**), a **Save** button (grayed out until you pick a star), and a **"Skip — just log that I sang it"** link below it. Save, Skip, and swiping the sheet away all log the performance — only the ✕ or tapping outside the sheet cancels and leaves the row unchecked.
 - If that setting is off, tapping ✓ logs the performance immediately with no prompt.
 
 Either way, checking a song off adds a new entry to its performance history and marks it sung.

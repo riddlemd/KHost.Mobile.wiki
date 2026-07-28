@@ -35,7 +35,7 @@ A performance gets logged from two places:
 - **[Tonight](Tonight)** — checking a song's ✓ off.
 - **[My Songs](My-Songs)** — the song's detail sheet, **Log performance** (or **Log another performance** once it's been sung before).
 
-With **Enable Performance Rating** on (Settings → Singing & Ratings — *"Ask 'how did it go?' when you log one. Off still logs it, and takes a note."*), both routes open the same sheet: **"How did it go?"**, subtitled with the song's name and "· just now". Tap a star, optionally add a note, then **Save** — or **Skip — just log that I sang it** if you don't want to rate it. Pulling the sheet down also logs it unrated, the same as Skip; only the ✕ or tapping outside the sheet backs out without logging anything.
+With **Enable Performance Rating** on (Settings → Singing & Ratings — *"Ask 'how did it go?' when you log one. Off still logs it, and takes a note."*), both routes open the same sheet: **"How did it go?"**, subtitled with the song's name. Tap a star, optionally add a note, then **Save** — or **Skip — just log that I sang it** if you don't want to rate it. A **When** field sits above the note, set to right now — change it if you're logging a sing you forgot at the time, and the performance is filed under the date and time you pick. Pulling the sheet down also logs it unrated, the same as Skip; only the ✕ or tapping outside the sheet backs out without logging anything.
 
 With the setting **off**, logging still happens, without the rating step:
 - From **My Songs**, the same sheet opens but retitled **"Have any notes?"** — no stars, an optional note field and Save.

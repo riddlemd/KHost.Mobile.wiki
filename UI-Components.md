@@ -8,7 +8,7 @@ Developer-facing reference for the shared Razor components and JS interop module
 |---|---|---|---|
 | `Sheet.razor` | Bottom-sheet shell: backdrop, ✕, pull-down-to-dismiss, scroll lock | `Open`, `Class`, `BackdropClass`, `ShowClose`, `ClosePx`, `OnClose`, `OnSwipeDismiss` | Every sheet below |
 | `SongDetailSheet.razor` | Read/edit one song's full detail card | `Item`, `AllowEdit`, `InTonight`, `KaraFunAvailable`, `OnSave`, `OnLogPerformance`, `OnToggleTonight` | `MySongs.razor`, `Tonight.razor` |
-| `RatingPromptSheet.razor` | "How did it go?" performance logging prompt | `Item`, `RatePerformances`, `OnCommit`, `OnCancel` | `MySongs.razor` ("Log performance"), `Tonight.razor` (check-off) |
+| `RatingPromptSheet.razor` | "How did it go?" performance logging prompt, incl. the editable **When** date/time | `Item`, `RatePerformances`, `OnCommit`, `OnCancel` | `MySongs.razor` ("Log performance"), `Tonight.razor` (check-off) |
 | `PerformanceHistorySheet.razor` | Full performance history for one song, with swipe-to-remove / hold-to-edit-date rows | `Item`, `BayesScore`, `OnRatingChanged`, `OnNoteChanged`, `OnDateChanged`, `OnRemove`, `OnRestore` | `SongDetailSheet`'s "Last" link host |
 | `SingerEditSheet.razor` | Add/edit a singer (name, color, glyph, activate, delete) | `Editing`, `IsNew`, `CanDelete`, `IsActive`, `OnSave`, `OnDelete`, `OnSetActive` | `Singers.razor` |
 | `VenueEditSheet.razor` | Add/edit a venue (name, glyph, KaraFun ID + QR scan, location, favorite/switcher flags) | `Editing`, `IsNew`, `OnSave` | `Venues.razor` |
