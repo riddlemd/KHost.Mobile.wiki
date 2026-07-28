@@ -39,11 +39,12 @@ Every bottom sheet in the app wraps `Sheet.razor` rather than hand-rolling its o
 - **✕** — rendered unless `ShowClose="false"` (a sheet with its own dismiss controls).
 - **Pull-down-to-dismiss** — bound in `OnAfterRenderAsync` via `khSheet.register`, backed by `wwwroot/js/sheet.js`. Dragging past `ClosePx` (default 90px, raise it for a sheet with an inner scrolling list so a scroll-flick can't close it — `PerformanceHistorySheet`/`YearPickerSheet`/`SurpriseSheet`/`RollResultSheet` all set `150`) slides the panel off and calls back into `Sheet.CloseFromSwipe`.
 - **Page-scroll lock**, read from the DOM (`khSheet.syncLock`), **not from any one caller's state** — because sheets stack (a history sheet over a detail sheet), a caller-driven lock would unlock the page out from under a sheet still showing. `Sheet` calls `syncLock()` on every render and on `Dispose()`.
+- **Stacking**, assigned at runtime by `khSheet.restack()` (called from `syncLock`). Each open sheet gets a `z-index` above the one it opened over, and its backdrop one below that, so the newest sheet always covers the rest and its backdrop blocks them. **A new sheet needs no z-index and no modifier class.** Ordering is by the order sheets *opened*, not their position in the markup — a page can declare an inner sheet above the one it opens over (Tonight declares its rating prompt above the song detail), which DOM order would invert. Confirm popovers sit above every sheet and are left alone.
 
 ### The contract
 
 ```razor
-<Sheet Open="Item is not null" Class="sheet--history" AriaLabel="Performance history"
+<Sheet Open="Item is not null" AriaLabel="Performance history"
        ClosePx="150" OnClose="OnClose">
     @if (Item is { } item) { ... }
 </Sheet>
@@ -135,7 +136,7 @@ One pointer-event state machine, event-delegated on a stable container, serving 
 
 **Light/dark**: the base `:root` values are light. A `@media (prefers-color-scheme: dark)` block scoped to `:root:not([data-theme])` supplies the dark palette when the OS asks for dark *and* the user hasn't picked explicitly. `:root[data-theme="dark"]` supplies the same values for an explicit choice (no `[data-theme="light"]` block needed — the unscoped `:root` is already light, and the dark media query excludes anything with `[data-theme]` set). `js/theme.js` drives `data-theme` and persists the choice to `localStorage['kh-theme']`; an inline script in `index.html`'s `<head>` applies the stored value before first paint to avoid a flash — keep both in sync on the storage key if it ever changes.
 
-**BEM naming** throughout: `block__element`, `block--modifier`, `is-`/`active` state classes (`sheet__close`, `sheet--history`, `song-row--swiping`, `is-holding`, `is-open`).
+**BEM naming** throughout: `block__element`, `block--modifier`, `is-`/`active` state classes (`sheet__close`, `song-row--swiping`, `is-holding`, `is-open`).
 
 **Per-singer tint**: `js/singer.js`'s `khSinger.apply(hex)` overrides `--kh-primary`/`--kh-primary-strong`/`--kh-primary-contrast` directly on `<html>.style` (inline, so it outranks the stylesheet's token declarations without touching the stylesheet itself). `--kh-primary-contrast` is pinned to white — every singer palette color is dark enough for white text. `SingerChip.OnAfterRenderAsync` calls it only when `_active?.Color` actually changed (`_appliedColor` guard), and passes a falsy value to clear back to the brand violet.
 
