@@ -52,7 +52,7 @@ Tapping **"Add to my songs"** closes the form, jumps the sort to newest-added-fi
 | **How it went** | Pick from **Not rated** or ★ through ★★★★★. Matches the rounded "how it went" average. |
 | **Enjoyment** | Same star choices, matched against your Enjoyment rating. |
 | **Tags** | Only shown when tags are on and at least one song has one. Has its own **Any / All** switch — match songs with *any* checked tag, or *every* checked tag. |
-| **Release year** | A two-handle slider, plus tapping **"Earliest year"** / **"Latest year"** opens a year-grid picker for that handle. Only shown when your list spans two or more different years. |
+| **Release year** | Two dropdowns — the earliest year and the latest — above a two-handle slider that sets the same range. Each lists only the years your own songs were released in, and only the ones that end can actually take: the latest starts at whatever the earliest is set to, and the earliest stops at the latest. Widen either end and the other's list grows back. Only shown when your list spans two or more different years. |
 
 Active filters (not the search text) show as removable pills above the list; **"Clear all"** in the sheet clears every filter but leaves your search text alone.
 
