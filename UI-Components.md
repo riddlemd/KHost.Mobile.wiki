@@ -4,6 +4,8 @@ Developer-facing reference for the shared Razor components under `src/KHost.Mobi
 
 ## Component inventory
 
+The sheets sit together in `Components/Sheets/`, pages in `Components/Pages/`, layout in `Components/Layout/`, icons in `Components/Icons/`; everything else is a shared control at the `Components/` root.
+
 | Component | Job | Key `[Parameter]`s | Used by |
 |---|---|---|---|
 | `Sheet.razor` | Bottom-sheet shell: backdrop, ✕, pull-down-to-dismiss, scroll lock | `Open`, `Class`, `BackdropClass`, `ShowClose`, `ClosePx`, `OnClose`, `OnSwipeDismiss` | Every sheet below |
