@@ -20,6 +20,7 @@ It runs on **iOS and Android**, is built with **.NET 10 MAUI Blazor Hybrid**, an
 | Know why a lookup did what it did | [Metadata & album art](Metadata-and-Album-Art) |
 | Change how anything behaves | [Settings reference](Settings-Reference) |
 | Know what leaves the device | [Privacy, permissions & network use](Privacy-and-Network) |
+| Read the privacy commitment itself | [Privacy policy](Privacy-Policy) |
 | Fix something that's gone wrong | [FAQ & troubleshooting](FAQ-and-Troubleshooting) |
 
 ## Building on it

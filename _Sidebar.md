@@ -12,6 +12,7 @@
 - [Metadata & album art](Metadata-and-Album-Art)
 - [Import & export](Import-and-Export)
 - [Settings reference](Settings-Reference)
+- [Privacy policy](Privacy-Policy)
 - [Privacy & network](Privacy-and-Network)
 - [FAQ & troubleshooting](FAQ-and-Troubleshooting)
 
