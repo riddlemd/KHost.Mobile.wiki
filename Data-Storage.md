@@ -56,7 +56,6 @@ Three optional overrides cover the stores that differ:
 | Override | Used by | Why |
 |---|---|---|
 | `CurrentKey` | `JsonFileSongListStore`, `JsonFileTonightStore` | Returns the active singer, so the cache invalidates on a switch and the file path follows. See [Per-singer namespacing](#per-singer-namespacing). |
-| `OnLoadedAsync` | `JsonFileSongListStore` | A one-time on-disk migration; returning true has the migrated list written straight back. |
 | `Project` / `Flatten` | `JsonFileLyricsCache` | Its in-memory shape is a `Dictionary` keyed by title+artist while the file is a flat array — the only store whose cache isn't the list. It derives from the two-parameter `JsonFileStore<TItem, TCache>`. |
 
 **The per-singer write rule is enforced by the base**: `LoadAsync` records the key it read under, and `SaveAsync` writes to *that* key's path — never a freshly re-read active-singer id. A singer switch landing between a load and its write cannot put one singer's songs into another singer's file.
@@ -71,8 +70,8 @@ Everything below lives under the app's private data directory (see [On-device pa
 
 | File | Holds | Store | Serializer context |
 |---|---|---|---|
-| `song-list-{id}.json` (per singer) / `song-list.json` (legacy) | `List<SongListItem>` — the wishlist | `JsonFileSongListStore` | `SongListJsonContext` |
-| `tonight-{id}.json` (per singer) / `tonight.json` (legacy) | `List<TonightEntry>` — tonight's on-deck set | `JsonFileTonightStore` | `TonightJsonContext` |
+| `song-list-{id}.json` (per singer) / `song-list.json` (no singer active) | `List<SongListItem>` — the wishlist | `JsonFileSongListStore` | `SongListJsonContext` |
+| `tonight-{id}.json` (per singer) / `tonight.json` (no singer active) | `List<TonightEntry>` — tonight's on-deck set | `JsonFileTonightStore` | `TonightJsonContext` |
 | `singers.json` | `List<Singer>` — the shared roster | `JsonFileSingerStore` | `SingerJsonContext` |
 | `venues.json` | `List<Venue>` — the shared venue list | `JsonFileVenueStore` | `VenueJsonContext` |
 | `lyrics-cache.json` | `List<LyricsCacheEntry>` (in memory: `Dictionary<string, LyricsCacheEntry>` keyed by trimmed, lowercased title+artist) | `JsonFileLyricsCache` | `LyricsCacheJsonContext` |
@@ -87,10 +86,9 @@ Import/Export (`src/KHost.Mobile.UI/Components/Pages/ImportExport.razor`, `src/K
 | Export / import | Shape | Codec method | Serializer context |
 |---|---|---|---|
 | Singer profile | `SingerProfile` — one `Singer` + their full `List<SongListItem>` (including sung history) | `SingerProfileCodec.Serialize`/`ParseProfile` | `ProfileJsonContext` |
-| Legacy songs-only file (**import only** — a bare array from an old export; the codec has no matching serializer, since the app now always exports the `SingerProfile` shape above) | bare `List<SongListItem>` | `SingerProfileCodec.ParseLegacySongs` | `SongListJsonContext` |
 | Venues export | bare `List<Venue>` | `SerializeVenues`/`ParseVenues` | `VenueJsonContext` |
 
-`SingerProfileCodec.Detect(json)` classifies a picked profile-import file by its JSON root — an object carrying a `Singer` property is `ProfileFileKind.Profile`, a bare array is `ProfileFileKind.LegacySongList`, anything else (or invalid JSON) is `ProfileFileKind.Invalid` — so the import page routes to `ParseProfile` or `ParseLegacySongs` without the caller re-parsing. `ProfileFileKind` (`src/KHost.Mobile.Abstractions/Models/ProfileFileKind.cs`) is a standalone enum, alongside every other persisted model.
+`SingerProfileCodec.Detect(json)` classifies a picked profile-import file by its JSON root — an object carrying a `Singer` property is `ProfileFileKind.Profile`; anything else (or invalid JSON) is `ProfileFileKind.Invalid` — so the import page routes to `ParseProfile` without the caller re-parsing. `ProfileFileKind` (`src/KHost.Mobile.Abstractions/Models/ProfileFileKind.cs`) is a standalone enum, alongside every other persisted model.
 
 `SingerProfile` excludes the Tonight set (on-the-night, device-local), Venues (shared, exported separately) and Settings — a profile import/export moves *identity + wishlist* only.
 
@@ -103,47 +101,15 @@ string SongList(Guid singerId) => $"song-list-{singerId:N}.json";
 string Tonight(Guid singerId) => $"tonight-{singerId:N}.json";
 ```
 
-`{singerId:N}` is the **dash-less** GUID format (`"N"`), e.g. `song-list-3fa85f6457174562b3fc2c963f66afa6.json`. `JsonFileSongListStore`, `JsonFileTonightStore` and `JsonFileSingerStore` (which migrates the legacy files in and deletes a removed singer's files) all take an optional `ISingerFileNames? names = null` constructor parameter, falling back to `new SingerFileNames()` — the same optional-DI-parameter shape as the logger and the clock.
+`{singerId:N}` is the **dash-less** GUID format (`"N"`), e.g. `song-list-3fa85f6457174562b3fc2c963f66afa6.json`. `JsonFileSongListStore`, `JsonFileTonightStore` and `JsonFileSingerStore` (which deletes a removed singer's files) all take an optional `ISingerFileNames? names = null` constructor parameter, falling back to `new SingerFileNames()` — the same optional-DI-parameter shape as the logger and the clock.
 
 Both stores take an optional `IAppSession? session` in their constructor:
 
 - **With a session wired in** (the real app), `LoadAsync` reads `session.ActiveSingerId` and resolves the singer's own file via `PathFor(singerId)`. It caches `_loadedFor` alongside the in-memory list; a mismatch between `_loadedFor` and the current `ActiveSingerId` invalidates the cache and reloads. `SaveAsync` writes to `_loadedFor` (the singer the data was **loaded for**, captured before any `await`), never a freshly re-read `ActiveSingerId` — so a singer switch landing mid-operation can't write one singer's data into another singer's file.
-- **With no session** (`session is null` — the integration-test path, or pre-seed before any singer exists), `PathFor(null)` falls back to the legacy single-user file name (`SingerFileNames.LegacySongList` = `"song-list.json"`, `LegacyTonight` = `"tonight.json"`).
+- **With no session** (`session is null` — the integration-test path, or pre-seed before any singer exists), `PathFor(null)` falls back to the unsuffixed file name (`SingerFileNames.DefaultSongList` = `"song-list.json"`, `DefaultTonight` = `"tonight.json"`).
 - The store subscribes to `session.ActiveSingerChanged` and **re-raises its own `Changed` event** on a switch, so UI bound to `Changed` reloads the new singer's data exactly as it would after any mutation.
 
 `tests/KHost.Mobile.IntegrationTests/Infrastructure/Services/PerSingerStoreTests.cs` exercises this directly: two singers get independent lists and independent on-disk files, a switch fires `Changed` exactly once (not on a same-singer "switch"), and the session-less constructor falls back to `song-list.json`.
-
-## Migrations
-
-Two migration shapes exist in the codebase — a field-level migration inside a model, and a whole-file migration at first launch.
-
-**Field-level (`SongListItem.SungDates` / `Confidence` → `Performances`).** The legacy fields stay on the model, documented `LEGACY (read/migrate only)`, so an old file still deserializes. `JsonFileSongListStore.LoadAsync` calls a pure, idempotent migrator (`MigrateToPerformances`) on every item after deserializing:
-
-```csharp
-private static bool MigrateToPerformances(SongListItem item)
-{
-    if (item.Performances.Count > 0) return false;               // already migrated — no-op
-    if (item.SungDates.Count == 0 && item.Confidence == 0) return false;  // nothing to migrate
-    // … fold SungDates + Confidence into Performances, then clear the legacy fields …
-}
-```
-
-`LoadAsync` tracks whether *any* item changed and calls `SaveAsync` only then — so an already-migrated file isn't rewritten on every launch, and a device that never had legacy data never takes the write.
-
-**Whole-file (legacy single-user files → the first seeded singer).** `JsonFileSingerStore.EnsureSeededAsync` runs once, when the singer roster is empty:
-
-```csharp
-active = new Singer { Name = "Me", Color = SingerColors.Default, Order = 0 };
-MigrateLegacyFile(SingerFileNames.LegacySongList, _names.SongList(active.Id));
-MigrateLegacyFile(SingerFileNames.LegacyTonight, _names.Tonight(active.Id));
-```
-
-`MigrateLegacyFile` is a guarded `File.Move`: it only runs when the source exists **and** the destination doesn't, so it can never clobber an already-migrated file and is safe to leave running on every seed check. A failed move (`IOException`/`UnauthorizedAccessException`) is logged and swallowed — the singer just starts empty rather than crashing the seed.
-
-**To add a new migration safely**, follow one of these two templates:
-
-1. **Field/shape change** — keep the old field(s) on the model marked legacy; write an idempotent `Migrate*` function that checks "already migrated?" first and returns `false` if so; call it from the store's `OnLoadedAsync` override over every loaded item, and return true so the base writes the migrated list straight back.
-2. **Whole-file move** — guard with `File.Exists(src) && !File.Exists(dst)` so it's move-once; wrap the move in try/catch for `IOException`/`UnauthorizedAccessException`; treat failure as best-effort, not fatal.
 
 ## Atomic writes
 
@@ -237,7 +203,7 @@ public sealed class TempAppDataDirectory : IAppDataDirectory, IDisposable
 `FilePath(name)` lets a test seed or hand-corrupt the raw JSON before a store ever touches it, exercising the load/migrate/corrupt-file paths directly rather than only through the store's own API. Coverage by file:
 
 - `JsonFileSongListStoreTests.cs`, `JsonFileTonightStoreTests.cs`, `JsonFileSingerStoreTests.cs`, `JsonFileVenueStoreTests.cs`, `JsonFileLyricsCacheTests.cs`, `AlbumArtCacheTests.cs` — each store's own CRUD/corrupt-file/quarantine behavior.
-- `PerSingerStoreTests.cs` — the namespacing contract described above (independent files per singer, `Changed` on a real switch only, legacy-file fallback with no session).
+- `PerSingerStoreTests.cs` — the namespacing contract described above (independent files per singer, `Changed` on a real switch only, unsuffixed-file fallback with no session).
 - `SingerFileNamesTests.cs` — the `{id:N}` file-naming helpers.
 - `SingerProfileImportTests.cs` — the profile import/export round-trip (`SingerProfileCodec`).
 - `AtomicWriteTests.cs` — `AtomicFileWriter`'s crash-safety contract directly.

@@ -103,7 +103,7 @@ Everything below that isn't in that table — folder-equals-namespace, `sealed` 
 - **Structured messages, named placeholders — never string interpolation:**
 
   ```csharp
-  _log.LogInformation("Migrated legacy {Legacy} into {Singer}", legacyName, singerName);
+  _log.LogInformation("Seeded the default singer {SingerId}", active.Id);
   _log.LogWarning(ex, "Couldn't delete removed singer's file {Path}", path);
   ```
 
@@ -160,7 +160,7 @@ internal sealed class JsonFileFooStore : JsonFileStore<Foo>, IFooStore
 }
 ```
 
-A per-singer store also overrides `CurrentKey` (the active singer), and one needing a one-time on-disk migration overrides `OnLoadedAsync`. If the in-memory shape isn't the stored list — only `JsonFileLyricsCache`, which is keyed — derive from the two-parameter `JsonFileStore<TItem, TCache>` and supply `Project`/`Flatten`. `IFooStore` is the only thing a consumer outside Infrastructure ever names; the store class itself is `internal`.
+A per-singer store also overrides `CurrentKey` (the active singer). If the in-memory shape isn't the stored list — only `JsonFileLyricsCache`, which is keyed — derive from the two-parameter `JsonFileStore<TItem, TCache>` and supply `Project`/`Flatten`. `IFooStore` is the only thing a consumer outside Infrastructure ever names; the store class itself is `internal`.
 
 See [Data storage](Data-Storage).
 
