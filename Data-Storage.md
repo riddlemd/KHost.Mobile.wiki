@@ -58,6 +58,8 @@ Three optional overrides cover the stores that differ:
 | `CurrentKey` | `JsonFileSongListStore`, `JsonFileTonightStore` | Returns the active singer, so the cache invalidates on a switch and the file path follows. See [Per-singer namespacing](#per-singer-namespacing). |
 | `Project` / `Flatten` | `JsonFileLyricsCache` | Its in-memory shape is a `Dictionary` keyed by title+artist while the file is a flat array — the only store whose cache isn't the list. It derives from the two-parameter `JsonFileStore<TItem, TCache>`. |
 
+**Adding is never an overwrite.** `JsonFileSingerStore` and `JsonFileVenueStore` both take an id from outside (an imported profile or venues file carries the ids it was exported with), and both re-key a newcomer whose id is already in use. Two rows sharing an id would be indistinguishable to `UpdateAsync`, which edits the first, and to `RemoveAsync`, which deletes every match. A non-colliding id is kept, which is what lets a venue import keep performances resolving to the venue they were tagged at.
+
 **The per-singer write rule is enforced by the base**: `LoadAsync` records the key it read under, and `SaveAsync` writes to *that* key's path — never a freshly re-read active-singer id. A singer switch landing between a load and its write cannot put one singer's songs into another singer's file.
 
 Plus the source-gen context (see [Serialization](#serialization)) and a `services.AddSingleton<IFooStore, JsonFileFooStore>();` line in `AddKHostInfrastructure` (`src/KHost.Mobile.Infrastructure/Project.cs`) — the registration has to live there, not in the head's `MauiProgram.cs`, because the store classes are `internal` and only their own project can name them.
@@ -207,6 +209,8 @@ public sealed class TempAppDataDirectory : IAppDataDirectory, IDisposable
 - `SingerFileNamesTests.cs` — the `{id:N}` file-naming helpers.
 - `SingerProfileImportTests.cs` — the profile import/export round-trip (`SingerProfileCodec`).
 - `AtomicWriteTests.cs` — `AtomicFileWriter`'s crash-safety contract directly.
+- `ProjectTests.cs` — both DI entry points (`AddKHostInfrastructure`, `AddKHostClients`): every registration resolves from a container built with `ValidateOnBuild`, the stores are singletons, the song-list store is one instance behind both of its registrations, and each typed client reaches the host's handler hook.
+- Each store's tests also pin that a file written by an earlier build still loads — literal PascalCase JSON, not a re-serialized list, since a naming policy added to a context would round-trip through itself while orphaning every file already on a device.
 
 The integration test project targets plain `net10.0` (no MAUI workload needed) and pulls in the MAUI-free source it covers (models, stores) via ordinary project references to `KHost.Mobile.Abstractions`, `.Common`, `.Infrastructure` and `.Clients` — none of which touch the MAUI workload. See [Building & testing](Building-and-Testing) for the run commands and the unit-vs-integration split.
 

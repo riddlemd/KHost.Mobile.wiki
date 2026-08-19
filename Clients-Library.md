@@ -51,7 +51,7 @@ https://itunes.apple.com/search?term={artist} {title}&entity=song&limit=25&count
 
 ## Deezer cover art (`Deezer/DeezerCoverArtLookup.cs`)
 
-Fallback consulted **only when iTunes returns no cover** — its field-scoped query surfaces album deep cuts iTunes' popularity ranking misses.
+Fallback consulted **only when iTunes returns no cover** — its field-scoped query surfaces album deep cuts iTunes' popularity ranking misses. The ordering is not decided here: `SongEnricher` (Infrastructure) owns which source is asked and when, so these backends stay independent of each other.
 
 ```
 https://api.deezer.com/search?q=artist:"{artist}" track:"{title}"&limit=10
@@ -72,7 +72,7 @@ Tokenizes both artist strings (lowercased, accent-stripped via `TrackTextNormali
 
 ## Deezer spelling suggestion (`Deezer/DeezerSpellingSuggestionLookup.cs`)
 
-Fallback consulted **only when iTunes offered neither a match nor its own suggestion**.
+Fallback consulted **only when iTunes offered neither a match nor its own suggestion**, and only when the cover-art search also came up empty — a cover found by exact title+artist proves the spelling is already right. `SongEnricher` (Infrastructure) applies that gate; this backend just answers when asked.
 
 ```
 https://api.deezer.com/search?q={artist} {title}&limit=10
@@ -104,6 +104,7 @@ Backend: the **public embed page**, not an authenticated API — `open.spotify.c
 - Each track's `subtitle` field is the artist string; the Spotify track id is parsed off `uri` (`spotify:track:{id}`), kept for a possible future de-dupe/library-linking step.
 - **Capped at ~100 tracks** — the embed has no pagination without a token. `LikelyTruncated` is set (not "was truncated", since the real total is unknowable) when the raw list hit that ceiling.
 - HTTP 404 → `SpotifyImportException("That playlist couldn't be found — make sure it's public.")`.
+- A data blob that is present but unparseable (a truncated or reshaped response) is wrapped as `SpotifyImportException` too, not left to escape as a raw `JsonException` — the import UI catches the domain exception and nothing else.
 
 ## YouTube Music playlist import (`YouTubeMusic/`)
 
