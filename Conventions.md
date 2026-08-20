@@ -61,7 +61,7 @@ Everything below that isn't in that table — folder-equals-namespace, `sealed` 
 
 ## Async
 
-- Every `Task`-returning method gets the **`Async` suffix**.
+- Every `Task`-returning method gets the **`Async` suffix** — including passthroughs declared without the `async` keyword, which the `.editorconfig` rule can't see. `AsyncNamingConventionTests` closes that gap by reflecting over every assembly, so a violation is a failing test rather than a review comment.
 - Library/network methods take a trailing `CancellationToken cancellationToken = default` and thread it through **every** await — see `LrcLibLyricsClient.FetchAsync` below.
 - **`ConfigureAwait(false)`** in `KHost.Mobile.Clients` and other non-UI/background code. **Exception:** the UI-thread JSON stores (`JsonFile*Store` in `src/KHost.Mobile.Infrastructure/Services/`) omit it — they rely on the Blazor sync context.
 - Network calls use the filter idiom, cancel-check first, then rethrow a domain exception:
@@ -198,11 +198,17 @@ public static class Project
 
 See [Architecture](Architecture) → Service inventory.
 
-**Blazor component** — single-file `.razor`, `@inject`, sheets wrap `Sheet.razor`, JS interop bound once behind a `_bound` flag in `OnAfterRenderAsync`:
+**Blazor component** — markup in the `.razor`, C# in a sibling `.razor.cs` partial, `@inject`, sheets wrap `Sheet.razor`, JS interop bound once behind a `_bound` flag in `OnAfterRenderAsync`. An `@code` block is a rule violation:
 
 ```razor
+@* SingerEditSheet.razor *@
 @inject ISingerStore Store
-@code {
+```
+
+```csharp
+// SingerEditSheet.razor.cs — @implements moves here; @inherits must stay in the markup.
+public sealed partial class SingerEditSheet
+{
     private bool _bound;   // JS interop registered once, un-set on close/dispose
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -215,6 +221,8 @@ See [Architecture](Architecture) → Service inventory.
     }
 }
 ```
+
+A `.razor.cs` inherits none of the markup's `@using`; the `_Imports.razor` set is mirrored as `<Using Include=…>` in `KHost.Mobile.UI.csproj`, so a new shared namespace goes in both. Formatting also bites harder here — IDE0055 plus `TreatWarningsAsErrors` turns indentation that an `@code` block tolerated into a build error, fixable with `dotnet format whitespace <proj> --include <file>`.
 
 See [UI components](UI-Components).
 

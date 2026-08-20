@@ -158,7 +158,7 @@ Every press-and-hold and swipe in the app has a **reachable, tappable equivalent
 
 Follow the pattern in [Conventions](Conventions) → "Pattern: Blazor component":
 
-1. **Single-file `.razor`** — no code-behind, no scoped `.razor.css`. All styling goes in `wwwroot/app.css` using the `--kh-` tokens and BEM naming.
+1. **Markup in the `.razor`, C# in a sibling `.razor.cs` partial** (`public sealed partial class`) — an `@code` block is a rule violation. No scoped `.razor.css`; all styling goes in `wwwroot/app.css` using the `--kh-` tokens and BEM naming. `@implements` moves to the partial, while `@inherits` has to stay in the markup, since the generated half always declares a base class.
 2. **`@inject`**, never `[Inject]`; give injected services short semantic field names (`Store`, `Settings`, `JS`) matching the rest of the codebase. Reach for the small stateless helper interfaces the same way — `ITimeFormatter`, `IRatingScorer`, `ISurprisePicker`, `ISongLinkBuilder`, `IKaraFunVenueUrlParser`, `IDateTimeInputConverter`, `ISingerProfileCodec` — rather than a static call, since this project can't see their `Infrastructure`/`Clients` implementations directly.
 3. Wrap **`Sheet.razor`** if it's a bottom sheet — don't hand-roll `khSheet.register`/`setLock`. Pass `Open`/`OnClose`, and `OnSwipeDismiss` only if a pull-down should mean something other than "close".
 4. Load data in `OnInitializedAsync`; if subscribing to a store's `Changed` (or an `IAppSession` event), implement `IDisposable` and unsubscribe.

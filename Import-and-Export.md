@@ -15,7 +15,7 @@ Reach this page from the header menu → **Import / Export**. It's the only plac
 
 **Import** opens the file picker for a `.json` file, then asks how to bring it in:
 
-- **Add as a new singer** — "[name] joins this device with their own My Songs and history, and becomes the active singer." This is the real restore/move path: the singer, their songs, and their history all come across as-is, and the app switches to them. Importing your own backup back onto the same phone updates that singer rather than creating a duplicate.
+- **Add as a new singer** — "[name] joins this device with their own My Songs and history, and becomes the active singer." This is the real restore/move path: the singer, their songs, and their history all come across as-is, and the app switches to them. It always **adds** — importing your own backup onto a phone where that singer is still present gives you a second copy of them alongside the original, not an update to it. Restoring onto a fresh install, where there's nothing to clash with, brings the singer back exactly as exported. If you only meant to top your existing list up, use **Merge songs** instead.
 - **Merge songs into [current singer]** — "Just the songs, added to your current list. Identity and history are left behind." Only the songs' details (title, artist, notes, genre, year, enjoyment, favorite and tags) are copied into whoever you're currently signed in as; a song already on your list (matched by title and artist) is skipped, and no performance history comes along.
 
 An older export file that's a bare list of songs (no singer attached) is accepted too — it's merged straight into your current list the same way.

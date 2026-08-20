@@ -4,6 +4,8 @@
 
 This policy explains what KHost Cue does with your information. [Privacy & network](Privacy-and-Network) is the companion page: it lists every outside service, permission and request in detail, verified against the app's code. This page is the plain-language commitment; that page is the receipts.
 
+You can reach this page from inside the app: **header menu → About → Privacy policy**. It opens in your browser rather than in the app, since the policy lives here in the wiki.
+
 ## The short version
 
 **KHost Cue collects nothing about you.** There is no account, no login, no server run by this app, and no analytics, crash reporting or telemetry of any kind. Your song list, ratings, performance history, venues, singers and settings are stored on your phone and are never uploaded anywhere by this app.
