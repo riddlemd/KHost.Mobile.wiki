@@ -43,6 +43,10 @@ Either way, checking a song off adds a new entry to its performance history and 
 - **Clear the whole set** — **End night**, at the bottom of the card. Confirm: *"End the night? Clears tonight's N-song set. Songs you sang stay in your history."* This empties the whole set, checked-off rows and all — nothing is removed from My Songs, and anything you sang stays in your performance history.
 - **Let it end itself** — turn on **Settings → Tabs → Auto-end the night** (2–8 hours). When you open the Tonight tab and that long has passed since you last *added* a song, the set clears exactly as End night would. (Until you open the tab, the tab badge keeps showing the old count.) Every song you add restarts the clock, so a long night out never expires mid-set; checking songs off or reordering doesn't restart it. The first song you add the next day starts a fresh set instead of joining last night's. Each singer's set expires on its own clock.
 
+### Where each song was signed up
+
+Every song remembers the venue that was active when you added it. Once any song in the set has one, the list gets small venue headers: a header starts each run of songs from the same venue, and the venue you're at now is marked *you're here*. The headers follow your order rather than sorting the set, so dragging a song in among another venue's songs just gives it its own header. Songs added with no venue set show under **No venue**, and songs from a venue you've since deleted show under **Removed venue**. Sets saved before this feature show no headers at all.
+
 If more than one person uses this device, each singer keeps their own Tonight set — switching singers switches which set you're looking at.
 
 ## Tapping a song: read-only detail
