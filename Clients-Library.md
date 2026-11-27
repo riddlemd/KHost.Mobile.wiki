@@ -11,7 +11,7 @@
 
 ## The per-feature pattern
 
-**Contracts and backends live in different projects.** The vendor-neutral interfaces, result types and exceptions are in `src/KHost.Mobile.Abstractions/Clients/` (`Metadata/`, `CoverArt/`, `Lyrics/`, `Updates/`); this library holds only the implementations, one folder per vendor (`Apple/`, `Deezer/`, `LrcLib/`, `GitHub/`, `Spotify/`, `YouTubeMusic/`) plus the internal `Matching/` helpers they share. `JsonElementExtensions` lives in `src/KHost.Mobile.Common/Json/`. A new backend is a new folder here — never a change to Abstractions. Every feature follows the same four-piece shape:
+**Contracts and backends live in different projects.** The vendor-neutral interfaces, result types and exceptions are in `src/KHost.Mobile.Abstractions/Clients/` (`Metadata/`, `CoverArt/`, `Search/`, `Lyrics/`, `Updates/`); this library holds only the implementations, one folder per vendor (`Apple/`, `Deezer/`, `LrcLib/`, `GitHub/`, `Spotify/`, `YouTubeMusic/`) plus the internal `Matching/` helpers they share. `JsonElementExtensions` lives in `src/KHost.Mobile.Common/Json/`. A new backend is a new folder here — never a change to Abstractions. Every feature follows the same four-piece shape:
 
 | Piece | Role |
 |---|---|
@@ -29,6 +29,7 @@ Registered as a typed client inside `AddKHostClients` (`src/KHost.Mobile.Clients
 | Metadata auto-fill | `ITrackMetadataLookup` | `Apple/ITunesTrackMetadataLookup.cs` | `itunes.apple.com/search` | Keyless, rate-limited (~20 req/min) | `TrackLookupResult` (a `TrackMetadata` match, a `TrackSuggestion`, or neither) | `MetadataLookupException` |
 | Cover-art fallback | `ICoverArtLookup` | `Deezer/DeezerCoverArtLookup.cs` | `api.deezer.com/search` | Keyless, ~50 req/5s per IP | `string?` (an absolute cover URL, or null) | `CoverArtLookupException` |
 | Spelling-suggestion fallback | `ISpellingSuggestionLookup` | `Deezer/DeezerSpellingSuggestionLookup.cs` | `api.deezer.com/search` | Keyless, ~50 req/5s per IP | `TrackSuggestion?` | *(never throws — see below)* |
+| Song search (Add-a-song type-ahead) | `ISongSearch` | `Deezer/DeezerSongSearch.cs` | `api.deezer.com/search` (plain free text, `limit=25`) | Keyless, ~50 req/5s per IP | `IReadOnlyList<SongSearchHit>?`: null = couldn't search, empty = no matches | *(never throws — caller cancellation only)* |
 | Lyrics | `ILyricsLookup` | `LrcLib/LrcLibLyricsClient.cs` | `lrclib.net/api/search` | Keyless | `LyricsResult?` | `LyricsLookupException` |
 | Spotify playlist import | `ISpotifyImportService` | `Spotify/SpotifyImportService.cs` | `open.spotify.com/embed/playlist/{id}` | Keyless (public embed page) | `SpotifyPlaylistImport` | `SpotifyImportException` |
 | YouTube Music playlist import | `IYouTubeMusicImportService` | `YouTubeMusic/YouTubeMusicImportService.cs` | `music.youtube.com/playlist?list={id}` | Keyless (public page) | `YouTubeMusicPlaylistImport` | `YouTubeMusicImportException` |
@@ -69,6 +70,18 @@ https://api.deezer.com/search?q=artist:"{artist}" track:"{title}"&limit=10
 Tokenizes both artist strings (lowercased, accent-stripped via `TrackTextNormalizer.Normalize`, then splits on spaces and drops the stop-words `the`/`and`/`a`), and accepts:
 - an exact token-set match, or
 - a **subset** match either direction, **as long as the shorter side has ≥2 meaningful tokens** — that admits `"Hall & Oates"` ⊆ `"Daryl Hall & John Oates"` while rejecting a single-token coincidence (`"Prince"` ⊄ `"Prince Royce"`) or a same-first-name mismatch (`"Bo Burnham"` vs `"Bo Hazard"`).
+
+## Deezer song search (`Deezer/DeezerSongSearch.cs`)
+
+```
+https://api.deezer.com/search?q={artist} {title}&limit=25
+```
+
+- Plain free text for the same reason as the spelling fallback: the field-scoped form is exact-only and finds nothing for a half-typed or misspelled title.
+- Asks for 25 because folding versions together shrinks the list. The UI shows 6.
+- `DeezerSongSearchParser` tidies the reply: it drops covers and karaoke/tribute/compilation acts (title asides like "Cover of", artists like "80's Greatest Hits"), folds versions of one song together on `TrackTextNormalizer.Normalize(title) + artist` and counts them in `OtherVersions`, shows the plainest version (a title with no aside), strips version asides and " - Remastered …" suffixes for display, and moves "(feat. X)" onto the artist line.
+- Each hit carries two covers: `ArtworkUrl` (`cover_big`, kept on the song once it's added) and `ThumbnailUrl` (`cover_medium`, for the 40 px row).
+- The UI debounces 300 ms and cancels the previous search on each keystroke, so a typed title costs a handful of calls.
 
 ## Deezer spelling suggestion (`Deezer/DeezerSpellingSuggestionLookup.cs`)
 

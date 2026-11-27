@@ -1,6 +1,6 @@
 # Privacy policy
 
-**Effective date:** July 29, 2026
+**Effective date:** November 27, 2026
 
 This policy explains what KHost Cue does with your information. [Privacy & network](Privacy-and-Network) is the companion page: it lists every outside service, permission and request in detail, verified against the app's code. This page is the plain-language commitment; that page is the receipts.
 
@@ -53,6 +53,7 @@ When you use a feature that looks something up online, the app contacts a third-
 | What you do | What is sent, and to whom |
 |---|---|
 | Add or open a song with auto-fill or album art on | The song's **title and artist** as free text, to Apple's iTunes search, and to Deezer if iTunes has no cover or no suggestion |
+| Type a song title on the Add-a-song form with song search on | What you've typed in the **title and artist** fields, as you type, to Deezer's search |
 | Tap the lyrics button on a song | The song's **title and artist**, to LRCLIB |
 | Paste a playlist link in Import & Export | Only the **playlist ID** from the link you pasted, to Spotify or YouTube Music. Your own song list is never sent |
 | Leave update notifications on | A plain request to GitHub for the list of published releases. **Nothing** about you or your device is sent |

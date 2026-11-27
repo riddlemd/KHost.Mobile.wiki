@@ -104,6 +104,7 @@ Every row below is registered in `src/KHost.Mobile/MauiProgram.cs`, mostly by it
 | `ITrackMetadataLookup` | `ITunesTrackMetadataLookup` (Clients) | Typed HTTP client | Year/genre/cover-art-URL auto-fill (iTunes Search API). |
 | `ICoverArtLookup` | `DeezerCoverArtLookup` (Clients) | Typed HTTP client | Cover-art fallback when iTunes returns none. |
 | `ISpellingSuggestionLookup` | `DeezerSpellingSuggestionLookup` (Clients) | Typed HTTP client | Spelling-suggestion fallback when iTunes offers neither a match nor a correction. |
+| `ISongSearch` | `DeezerSongSearch` (Clients) | Typed HTTP client | Search-as-you-type for the Add-a-song title field (`SongSearchPanel`): tolerant, versions folded, covers dropped. |
 | (named client `"album-art"`) | — | Named HTTP client | Cover-image byte downloads for `IAlbumArtCache` (20 s timeout). |
 | `ILyricsLookup` | `LrcLibLyricsClient` (Clients) | Typed HTTP client | LRCLIB lyrics lookup. |
 | `IUpdateLookup` | `GitHubReleaseClient` (Clients) | Typed HTTP client | Reads this repo's GitHub Releases feed. |

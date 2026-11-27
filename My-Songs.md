@@ -28,6 +28,17 @@ Tap the **＋** button (its accessible label is "Add a song you'd like to sing")
 | **Release year** | Free-text, up to 4 digits. Also marked ✨ for the same auto-lookup. If you type one, it must be a real year (1 through this year). |
 | **Tags** | Only shown if tags are turned on in Settings — see Tags below. |
 
+### Search as you type
+
+With **Settings → My Songs → Enable Song Search** on (the default), typing two or more letters of a title opens a list of suggestions right under the field. You don't need the exact name: half a title, a missing apostrophe or a typo still finds it ("dont stop belie" finds Journey).
+
+- **In My Songs** comes first: songs you already have that match. Tapping one **opens that song** instead of adding a duplicate. This part works offline.
+- **Online** results come from Deezer, up to six, each with its cover. Versions of one song (remasters, live takes, re-recordings) are folded into one row with a **+N** badge, and covers and karaoke/tribute releases are left out. An online result you already have says **In My Songs ›** and opens yours.
+- Typing in **Artist** narrows the same list.
+- **Tapping an online result fills in the form**: title, artist and cover at once, then genre and year from the usual lookup a moment later (if auto-fill is on). Each filled field is marked **✨ from search**, and a card at the top shows what you picked. **Undo** on that card puts back what you'd typed. Everything stays editable, and changing the title or artist afterwards drops the pick (its cover won't follow you to a different song).
+- A song added from a pick isn't looked up again in the background, because the lookup already happened.
+- Offline, or if Deezer can't be reached, the list says so and the form works exactly as before.
+
 If the title and artist you typed already match a song you have, a warning appears ("You already have … in your list") and the button becomes **"Add anyway"** — tap it again to add a duplicate on purpose.
 
 Tapping **"Add to my songs"** closes the form, jumps the sort to newest-added-first so your new song lands at the top, and — if you left genre or year blank — starts a background lookup that fills them in once it returns (favorites turned on still sit above the group).
