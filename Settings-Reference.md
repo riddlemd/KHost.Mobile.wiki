@@ -7,6 +7,7 @@ Every toggle and dial in **Settings** (⋮ menu → Settings), grouped into the 
 | Setting | Default | What it does |
 |---|---|---|
 | Enable "Tonight" Tab | On | An on-deck set you build, reorder and check off. Off hides the tab; your set is kept. See [Tonight](Tonight). |
+| ↳ Auto-end the night | Off | Clears tonight's set this long after the last song was added, as if you'd tapped End night. Adding a song restarts the clock; checking off or reordering doesn't. What you sang stays in your history. Options: Off, 2, 3, 4, 5, 6, 8 hours. Shown only while the Tonight tab is on. See [Tonight](Tonight#removing-a-song-or-ending-the-night). |
 
 ## My Songs
 

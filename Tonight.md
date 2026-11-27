@@ -41,6 +41,7 @@ Either way, checking a song off adds a new entry to its performance history and 
 
 - **Remove one song** — tap its **✕**. You'll be asked to confirm: *"Remove from tonight? '\<title>' drops off tonight's set. It stays in your song list."* This always asks — there's no setting to skip the confirmation, unlike deleting from My Songs.
 - **Clear the whole set** — **End night**, at the bottom of the card. Confirm: *"End the night? Clears tonight's N-song set. Songs you sang stay in your history."* This empties the whole set, checked-off rows and all — nothing is removed from My Songs, and anything you sang stays in your performance history.
+- **Let it end itself** — turn on **Settings → Tabs → Auto-end the night** (2–8 hours). When you open the Tonight tab and that long has passed since you last *added* a song, the set clears exactly as End night would. (Until you open the tab, the tab badge keeps showing the old count.) Every song you add restarts the clock, so a long night out never expires mid-set; checking songs off or reordering doesn't restart it. The first song you add the next day starts a fresh set instead of joining last night's. Each singer's set expires on its own clock.
 
 If more than one person uses this device, each singer keeps their own Tonight set — switching singers switches which set you're looking at.
 
