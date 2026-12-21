@@ -5,13 +5,13 @@
 ## The library's contract
 
 - **`net10.0`, no MAUI.** References `Microsoft.Extensions.Http`, so the library can register its own typed `HttpClient`s; otherwise pure BCL (`System.Net.Http`, `System.Text.Json`, `System.Text.RegularExpressions`).
-- **Every service implementation is `internal sealed`** — `ITunesTrackMetadataLookup`, `ITunesSongSearch`, `DeezerCoverArtLookup`, `DeezerSpellingSuggestionLookup`, `DeezerSongSearch`, the `Fallback/` chains, `LrcLibLyricsClient`, `GitHubReleaseClient`, `SpotifyImportService`, `YouTubeMusicImportService`. Only the Abstractions interfaces, result types and exceptions are public, so a caller names the capability and never learns which vendor answered. Most parsers/matchers follow suit as `internal static` (`ITunesResponseParser`, `ITunesSongSearchParser`, `DeezerCoverArtParser`, `DeezerSuggestionParser`, `DeezerSongSearchParser`, `DeezerArtistMatcher`, `LrcLibResponseParser`, `GitHubReleaseParser`, `VersionTag`, every `Matching/` type) — the Spotify/YouTube Music playlist-URL and embed parsers (`SpotifyPlaylistUrl`, `SpotifyEmbedParser`, `YouTubeMusicPlaylistUrl`, `YouTubeMusicPlaylistParser`) stay `public`. `KHost.Mobile.Clients.csproj` grants `<InternalsVisibleTo>` to both `KHost.Mobile.UnitTests` and `KHost.Mobile.IntegrationTests`, which is how the internal parsers stay reachable by test.
+- **Every service implementation is `internal sealed`** — `ITunesTrackMetadataLookup`, `ITunesSongSearch`, `DeezerCoverArtLookup`, `DeezerSpellingSuggestionLookup`, `DeezerSongSearch`, `MusicBrainzCoverArtLookup`, the `Fallback/` chains, `LrcLibLyricsClient`, `GitHubReleaseClient`, `SpotifyImportService`, `YouTubeMusicImportService`. Only the Abstractions interfaces, result types and exceptions are public, so a caller names the capability and never learns which vendor answered. Most parsers/matchers follow suit as `internal static` (`ITunesResponseParser`, `ITunesSongSearchParser`, `DeezerCoverArtParser`, `DeezerSuggestionParser`, `DeezerSongSearchParser`, `DeezerArtistMatcher`, `MusicBrainzCoverArtParser`, `LrcLibResponseParser`, `GitHubReleaseParser`, `VersionTag`, every `Matching/` type) — the Spotify/YouTube Music playlist-URL and embed parsers (`SpotifyPlaylistUrl`, `SpotifyEmbedParser`, `YouTubeMusicPlaylistUrl`, `YouTubeMusicPlaylistParser`) stay `public`. `KHost.Mobile.Clients.csproj` grants `<InternalsVisibleTo>` to both `KHost.Mobile.UnitTests` and `KHost.Mobile.IntegrationTests`, which is how the internal parsers stay reachable by test.
 - A platform MAUI head can reference a plain `net10.0` library, but not the reverse. Keeping the boundary one-directional is why `HttpClient` is *injected* into every client type rather than `new`'d — via `AddKHostClients` (`src/KHost.Mobile.Clients/Project.cs`), the library's own registration extension. A head calls it once, passing the `User-Agent` string (the library can't read the app's own version) and an optional `configureHandler` callback the head uses to chain its own logging handler onto every client — the library itself does no logging.
 - See [Architecture](Architecture) for how this library sits in the overall layering, and [Conventions](Conventions) for the house style these patterns are drawn from (`AGENTS.md` → "Pattern: client backend").
 
 ## The per-feature pattern
 
-**Contracts and backends live in different projects.** The vendor-neutral interfaces, result types and exceptions are in `src/KHost.Mobile.Abstractions/Clients/` (`Metadata/`, `CoverArt/`, `Search/`, `Lyrics/`, `Updates/`); this library holds only the implementations, one folder per vendor (`Apple/`, `Deezer/`, `LrcLib/`, `GitHub/`, `Spotify/`, `YouTubeMusic/`) plus `Fallback/` (chains that put two vendors behind one interface) and the internal `Matching/` helpers they share. `JsonElementExtensions` lives in `src/KHost.Mobile.Common/Json/`. A new backend is a new folder here — never a change to Abstractions. Every feature follows the same four-piece shape:
+**Contracts and backends live in different projects.** The vendor-neutral interfaces, result types and exceptions are in `src/KHost.Mobile.Abstractions/Clients/` (`Metadata/`, `CoverArt/`, `Search/`, `Lyrics/`, `Updates/`); this library holds only the implementations, one folder per vendor (`Apple/`, `Deezer/`, `LrcLib/`, `GitHub/`, `MusicBrainz/`, `Spotify/`, `YouTubeMusic/`) plus `Fallback/` (chains that put two vendors behind one interface) and the internal `Matching/` helpers they share. `JsonElementExtensions` lives in `src/KHost.Mobile.Common/Json/`. A new backend is a new folder here — never a change to Abstractions. Every feature follows the same four-piece shape:
 
 | Piece | Role |
 |---|---|
@@ -27,7 +27,7 @@ Registered as a typed client inside `AddKHostClients` (`src/KHost.Mobile.Clients
 | Feature | Interface | Implementation | Upstream endpoint | Auth | Returns | Exception |
 |---|---|---|---|---|---|---|
 | Metadata auto-fill | `ITrackMetadataLookup` | `Apple/ITunesTrackMetadataLookup.cs` | `itunes.apple.com/search` | Keyless, rate-limited (~20 req/min) | `TrackLookupResult` (a `TrackMetadata` match, a `TrackSuggestion`, or neither) | `MetadataLookupException` |
-| Cover-art fallback | `ICoverArtLookup` | `Deezer/DeezerCoverArtLookup.cs` | `api.deezer.com/search` | Keyless, ~50 req/5s per IP | `string?` (an absolute cover URL, or null) | `CoverArtLookupException` |
+| Cover-art fallback | `ICoverArtLookup` | `Fallback/FallbackCoverArtLookup.cs` → `Deezer/DeezerCoverArtLookup.cs`, then `MusicBrainz/MusicBrainzCoverArtLookup.cs` | `api.deezer.com/search`; `musicbrainz.org/ws/2/recording` + `coverartarchive.org/release-group/{id}` | Keyless; Deezer ~50 req/5s per IP, MusicBrainz 1 req/s + descriptive User-Agent | `string?` (an absolute cover URL, or null) | `CoverArtLookupException` |
 | Spelling-suggestion fallback | `ISpellingSuggestionLookup` | `Deezer/DeezerSpellingSuggestionLookup.cs` | `api.deezer.com/search` | Keyless, ~50 req/5s per IP | `TrackSuggestion?` | *(never throws — see below)* |
 | Song search (Add-a-song type-ahead) | `ISongSearch` | `Fallback/FallbackSongSearch.cs` → `Deezer/DeezerSongSearch.cs`, then `Apple/ITunesSongSearch.cs` | `api.deezer.com/search` (plain free text, `limit=25`); `itunes.apple.com/search` (`entity=song`, `limit=25`) | Keyless; Deezer ~50 req/5s per IP, iTunes ~20 req/min | `IReadOnlyList<SongSearchHit>?`: null = couldn't search, empty = no matches | *(never throws — caller cancellation only)* |
 | Lyrics | `ILyricsLookup` | `LrcLib/LrcLibLyricsClient.cs` | `lrclib.net/api/search` | Keyless | `LyricsResult?` | `LyricsLookupException` |
@@ -85,13 +85,17 @@ https://api.deezer.com/search?q={artist} {title}&limit=25
 
 ## Fallback chains (`Fallback/`)
 
-Deezer told developers on 19 Dec 2026 that it is closing developers.deezer.com and ending **unauthenticated** API access in January 2027 (no exact date, no migration path). Every Deezer call here is unauthenticated, so song search sits behind a chain, registered in `Project.cs`. The vendors are typed clients registered as themselves, and the chain is what `ISongSearch` resolves to. `ProjectTests` fails if a vendor is registered straight onto it again.
+Deezer told developers on 19 Dec 2026 that it is closing developers.deezer.com and ending **unauthenticated** API access in January 2027 (no exact date, no migration path). Every Deezer call here is unauthenticated, so the two features users would notice losing each sit behind a chain, registered in `Project.cs`. The vendors are typed clients registered as themselves, and the chain is what `ISongSearch` / `ICoverArtLookup` resolve to. `ProjectTests` fails if a vendor is registered straight onto either interface again.
 
 **`FallbackSongSearch`**: Deezer, then iTunes.
 - iTunes is asked only when Deezer returns **null** (offline, refused, error body) or takes longer than **3 s** (a shutdown might hang rather than refuse). An **empty** Deezer result is a real answer and is returned as-is, because asking iTunes too would double calls against its ~20-a-minute limit.
 - The caller's own cancellation (a newer keystroke) still propagates and never reaches iTunes.
 
-**`PrimaryOutage`** (singleton): after a Deezer failure *that the fallback survived*, Deezer is skipped for 10 minutes, then probed again. When both fail the phone is offline, so Deezer is not rested. Elapsed time comes from `TimeProvider.GetTimestamp()`.
+**`FallbackCoverArtLookup`**: Deezer, then MusicBrainz.
+- MusicBrainz is asked when Deezer found **no cover** as well as when it **failed**. It's a one-shot background lookup, so it's worth filling Deezer's gaps too.
+- Deezer failed and MusicBrainz answered (cover or "none"): that answer stands. Both failed: the fallback's `CoverArtLookupException` is rethrown, so the song stays unflagged and is retried another time.
+
+**`PrimaryOutage`** (singleton, shared by both chains): after a Deezer failure *that the fallback survived*, Deezer is skipped for 10 minutes, then probed again. When both fail the phone is offline, so Deezer is not rested. A Deezer "no cover" reply neither rests nor clears it, because a shut-down Deezer may answer with an error body that parses as "no cover". Elapsed time comes from `TimeProvider.GetTimestamp()`.
 
 ## iTunes song search (`Apple/ITunesSongSearch.cs`)
 
@@ -103,6 +107,20 @@ https://itunes.apple.com/search?term={artist} {title}&entity=song&limit=25&count
 - `ITunesSongSearchParser` maps rows to `SongCandidate`s and hands them to `Matching/SongHitFolder`, the same tidy-up the Deezer results get (covers dropped, versions folded, plainest title shown). A fallback answer therefore looks exactly like a Deezer one. Covers: `artworkUrl100` resized to 300 px (kept, same as the metadata lookup) and 200 px (row thumbnail).
 - Same 2-character minimum as Deezer. 403/429 (iTunes' rate-limit answers), any other HTTP failure, offline or a timeout → `null`.
 - Every `SongSearchHit` carries `Source` ("Deezer" / "iTunes"), which the panel's footer credits.
+
+## MusicBrainz cover art (`MusicBrainz/`)
+
+The second cover-art fallback, behind Deezer.
+
+```
+https://musicbrainz.org/ws/2/recording?query=recording:"{title}" AND artist:"{artist}" AND status:official&fmt=json&limit=25
+https://coverartarchive.org/release-group/{id}
+```
+
+- Quotes and backslashes inside the phrases are escaped, so a title can't break out of its phrase.
+- **Choosing the album is the hard part.** One song sits on dozens of releases (Now That's What I Call Music, live bootlegs, soundtracks), and MusicBrainz's relevance score ranks them level with the studio album. So `MusicBrainzCoverArtParser.ReleaseGroups` uses relevance only to gate recordings (normalised title **and** joined artist credit must match). It then picks releases by kind: `Official` status, the artist's own credit (no "Various Artists"), no secondary type (Compilation, Live, Soundtrack…), Album before EP before Single, earliest date first. It offers up to 3 release groups. Measured live, that lands *Let's Face It* for the Bosstones' "The Impression That I Get" and *Hot Fuss* for "Mr. Brightside".
+- The Cover Art Archive listing for each candidate is read until one has a front image. `FrontCover` takes the 500 px thumbnail (else `large`, else the original) and upgrades `http://` to `https://`. A 404 there means "no art uploaded" and moves on to the next candidate.
+- **Limits:** MusicBrainz requires a descriptive User-Agent (set at registration from the host's `userAgent`) and **1 request a second**. `MusicBrainzThrottle` (singleton) spaces every search 1.1 s apart app-wide. A 503 (its rate-limit and load-shedding answer) is retried once after a two-interval back-off, then thrown as `CoverArtLookupException`. The archive isn't rate-limited and skips the throttle.
 
 ## Deezer spelling suggestion (`Deezer/DeezerSpellingSuggestionLookup.cs`)
 

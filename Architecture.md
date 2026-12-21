@@ -10,7 +10,7 @@ The Razor components and their local stores are one shared Razor/C# codebase acr
 
 - **C# in-process** — the Razor components, stores and models across every project: runs on the same runtime as the native shell, no serialization boundary.
 - **JS interop** — `wwwroot/js/*.js`, one module per feature (`swipe.js`, `album-art.js`, `insets.js`, `theme.js`, `sheet.js`, …), for things only the DOM/WebView can do: gesture recognition, `IntersectionObserver`-driven visibility, `blob:` object URLs, CSS variable pushes. Bound once via `window.kh<Feature>.register(...)`; C#↔JS round-trips use `DotNetObjectReference` + `[JSInvokable]` (see [Conventions](Conventions) → Blazor component pattern).
-- **No HTTP to a first-party server** — the app is local/offline only. The only outbound HTTP is to third-party keyless APIs (iTunes, Deezer, LRCLIB, GitHub Releases, the Spotify/YouTube Music public embed/playlist endpoints) via `KHost.Mobile.Clients`.
+- **No HTTP to a first-party server** — the app is local/offline only. The only outbound HTTP is to third-party keyless APIs (iTunes, Deezer, MusicBrainz + Cover Art Archive, LRCLIB, GitHub Releases, the Spotify/YouTube Music public embed/playlist endpoints) via `KHost.Mobile.Clients`.
 
 ## The eight projects
 
@@ -26,7 +26,7 @@ tests/   KHost.Mobile.UnitTests, .IntegrationTests
 | `KHost.Mobile.Abstractions` | **nothing** | Every contract, model, DTO and exception, and nothing that implements one: the store and platform interfaces (`Services/`), the entities (`Models/`), and the client capability contracts (`Clients/Metadata/`, `CoverArt/`, `Lyrics/`, `Updates/`, plus the Spotify/YouTubeMusic import interfaces and DTOs). Zero packages. |
 | `KHost.Mobile.Common` | **nothing** | Generic, domain-free helpers — currently `JsonElementExtensions` (`Json/`), null-safe `JsonElement` navigation used by the client parsers. Nothing here may reference a domain concept (track, singer, venue) or a specific backend; helpers with domain shape belong in `KHost.Mobile.Clients`. Pure BCL: no project references, no packages, public API. |
 | `KHost.Mobile.Infrastructure` | Abstractions | Every MAUI-free implementation. `Services/` holds all of them — the JSON stores, `AppSession`, `AlbumArtCache`, `VenueLocator`, `BackButtonService`, `SafeAreaInsets`, `AtomicFileWriter`, `QrCodeService`, `RatingScorer`, `SurprisePicker`, `TimeFormatter`, `AppVersionParser`, `DateTimeInputConverter`, `SingerProfileCodec`, `SingerFileNames`, `SongLinkBuilder`, `KaraFunVenueUrlParser`, `SongEnricher` — alongside `Serialization/` (the `JsonSerializerContext` partials) and `Diagnostics/` (`LoggingHttpMessageHandler`). Every concrete type is `internal sealed`; only `JsonFileStore<T>`, the store base class, is public. `Project.cs` (`AddKHostInfrastructure`) is the sole way a consumer gets any of them registered. |
-| `KHost.Mobile.Clients` | Abstractions, Common | The vendor backends — `Apple/` (iTunes metadata + song-search fallback), `Deezer/` (song search, cover-art + spelling fallback), `LrcLib/` (lyrics), `GitHub/` (Releases update check), `Spotify/` and `YouTubeMusic/` (playlist import) — plus `Fallback/` (the chains that put two vendors behind one interface) and the internal `Matching/` helpers they share. MAUI-free; references `Microsoft.Extensions.Http` so `Project.cs` (`AddKHostClients`) can register its own typed `HttpClient`s — its only package reference. Every backend/parser class is `internal sealed`. |
+| `KHost.Mobile.Clients` | Abstractions, Common | The vendor backends — `Apple/` (iTunes metadata + song-search fallback), `Deezer/` (song search, cover-art + spelling fallback), `MusicBrainz/` (second cover-art fallback), `LrcLib/` (lyrics), `GitHub/` (Releases update check), `Spotify/` and `YouTubeMusic/` (playlist import) — plus `Fallback/` (the chains that put two vendors behind one interface) and the internal `Matching/` helpers they share. MAUI-free; references `Microsoft.Extensions.Http` so `Project.cs` (`AddKHostClients`) can register its own typed `HttpClient`s — its only package reference. Every backend/parser class is `internal sealed`. |
 | `KHost.Mobile.UI` | Abstractions, Common, Infrastructure, Clients | A plain `net10.0` Razor class library, **no MAUI workload**: the Razor components (`Components/`) and `Services/AlbumArtService.cs`. Because the workload is absent, a component cannot reference a MAUI type at all — the layering rule is enforced by the compiler, not by review. `Project.cs` (`AddKHostUI`) registers `IAlbumArtService`. |
 | `KHost.Mobile` | all of the above | The MAUI Blazor Hybrid head: `MauiProgram.cs`, `App.xaml`, `MainPage.xaml`, `Platforms/`, `Resources/`, `wwwroot/`, and `Services/` — the `Maui*` platform adapters plus `QrScanPage`. The only project with the MAUI workload; the project is itself named `KHost.Mobile`, so no `AssemblyName` pin is needed. |
 | `KHost.Mobile.UnitTests` / `.IntegrationTests` | Abstractions, Common, Infrastructure, Clients | Plain `net10.0`, so they reference projects directly rather than linking source files. Neither references `KHost.Mobile.UI` or the head. |
@@ -97,15 +97,15 @@ Every row below is registered in `src/KHost.Mobile/MauiProgram.cs`, mostly by it
 | `ISurprisePicker` | `SurprisePicker` | Singleton | Weighted-random pick for the 🎲 Surprise draw, from `SurpriseOptions`. |
 | `ISingerProfileCodec` | `SingerProfileCodec` | Singleton | Encodes/decodes a `SingerProfile` export, detecting `ProfileFileKind` on import. |
 | `ISingerFileNames` | `SingerFileNames` | Singleton | Builds a singer's per-singer file names (`song-list-{id}.json`, `tonight-{id}.json`). |
-| `ISongEnricher` | `SongEnricher` | Singleton | Decides what a song's one-shot catalogue lookup fills in and which source is asked in what order — iTunes first, Deezer only as a fallback. Returns what to apply rather than writing to the song, so an abandoned lookup leaves nothing half-applied. |
+| `ISongEnricher` | `SongEnricher` | Singleton | Decides what a song's one-shot catalogue lookup fills in and which source is asked in what order — iTunes first, the cover-art fallback chain (Deezer, then MusicBrainz) only when iTunes has no cover. Returns what to apply rather than writing to the song, so an abandoned lookup leaves nothing half-applied. |
 | `IYouTubeMusicImportService` | `YouTubeMusicImportService` (Clients) | Typed HTTP client | Public YouTube Music playlist import. |
 | `ISpotifyImportService` | `SpotifyImportService` (Clients) | Typed HTTP client | Public Spotify playlist import. |
 | `ILookupOptions` | `AppLookupOptions` | Singleton | Bridges the settings-backed catalogue region into Clients, which can't read `IAppSettings` itself. |
 | `ITrackMetadataLookup` | `ITunesTrackMetadataLookup` (Clients) | Typed HTTP client | Year/genre/cover-art-URL auto-fill (iTunes Search API). |
-| `ICoverArtLookup` | `DeezerCoverArtLookup` (Clients) | Typed HTTP client | Cover-art fallback when iTunes returns none. |
+| `ICoverArtLookup` | `FallbackCoverArtLookup` (Clients) over `DeezerCoverArtLookup` → `MusicBrainzCoverArtLookup` | Transient chain over typed HTTP clients | Cover-art fallback when iTunes returns none: Deezer first, MusicBrainz + Cover Art Archive after it. |
 | `ISpellingSuggestionLookup` | `DeezerSpellingSuggestionLookup` (Clients) | Typed HTTP client | Spelling-suggestion fallback when iTunes offers neither a match nor a correction. |
 | `ISongSearch` | `FallbackSongSearch` (Clients) over `DeezerSongSearch` → `ITunesSongSearch` | Transient chain over typed HTTP clients | Search-as-you-type for the Add-a-song title field (`SongSearchPanel`): tolerant, versions folded, covers dropped. iTunes answers when Deezer can't. |
-| (`PrimaryOutage`) | — | Singleton | The search chain's memory of a recent Deezer failure, so the next searches skip it. |
+| (`PrimaryOutage`, `MusicBrainzThrottle`) | — | Singleton | Shared state for the chains: how long to skip a failing Deezer, and app-wide pacing for MusicBrainz's one-request-a-second limit. |
 | (named client `"album-art"`) | — | Named HTTP client | Cover-image byte downloads for `IAlbumArtCache` (20 s timeout). |
 | `ILyricsLookup` | `LrcLibLyricsClient` (Clients) | Typed HTTP client | LRCLIB lyrics lookup. |
 | `IUpdateLookup` | `GitHubReleaseClient` (Clients) | Typed HTTP client | Reads this repo's GitHub Releases feed. |
@@ -151,7 +151,7 @@ flowchart TB
     end
 
     subgraph Clients["KHost.Mobile.Clients (MAUI-free)"]
-        Lookups["ITrackMetadataLookup (iTunes)<br/>ISongSearch (Deezer → iTunes)<br/>ICoverArtLookup / ISpellingSuggestionLookup (Deezer)<br/>ILyricsLookup (LRCLIB) / IUpdateLookup (GitHub)"]
+        Lookups["ITrackMetadataLookup (iTunes)<br/>ISongSearch (Deezer → iTunes)<br/>ICoverArtLookup (Deezer → MusicBrainz)<br/>ISpellingSuggestionLookup (Deezer)<br/>ILyricsLookup (LRCLIB) / IUpdateLookup (GitHub)"]
     end
 
     subgraph Disk["Device storage"]
@@ -199,6 +199,6 @@ The QR scanner (`IQrScanner`) is conditionally compiled rather than platform-fol
 
 - [Data storage](Data-Storage) — the JSON store pattern, file layout, atomic writes, per-singer namespacing.
 - [UI components](UI-Components) — the Razor component conventions, `Sheet.razor`, gesture JS modules.
-- [External services](Clients-Library) — the `KHost.Mobile.Clients` lookups in detail (iTunes, Deezer, LRCLIB, GitHub, playlist import).
+- [External services](Clients-Library) — the `KHost.Mobile.Clients` lookups in detail (iTunes, Deezer, MusicBrainz, LRCLIB, GitHub, playlist import).
 - [Building & testing](Building-and-Testing) — build commands per head, workload gotchas, test suites.
 - [Conventions](Conventions) — code style, async/logging patterns, the store/client-backend/Blazor-component templates.

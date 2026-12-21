@@ -30,7 +30,7 @@ It runs on **iOS and Android**, is built with **.NET 10 MAUI Blazor Hybrid**, an
 | How the app is put together | [Architecture](Architecture) |
 | Where data lives and how stores work | [Data storage](Data-Storage) |
 | Razor components, JS interop, theming | [UI components](UI-Components) |
-| iTunes, Deezer, LRCLIB, Spotify, YouTube Music, GitHub | [External services](Clients-Library) |
+| iTunes, Deezer, MusicBrainz, LRCLIB, Spotify, YouTube Music, GitHub | [External services](Clients-Library) |
 | Clone → build → deploy → test | [Building & testing](Building-and-Testing) |
 | House style and the PR checklist | [Coding conventions & contributing](Conventions) |
 
@@ -42,7 +42,7 @@ It runs on **iOS and Android**, is built with **.NET 10 MAUI Blazor Hybrid**, an
 - **Venues** — the places you sing, optionally auto-detected by location, each building its own history and go-to songs.
 - **Ratings & history** — a "how it went" score per performance plus a separate enjoyment rating, with a confidence-weighted star that doesn't let one lucky night outrank a solid streak.
 - **Lyrics** — looked up from LRCLIB and cached on device.
-- **Auto-fill** — release year, genre and cover art from iTunes, with Deezer as a cover-art fallback, plus a spelling check when a title is one slip off.
+- **Auto-fill** — release year, genre and cover art from iTunes, with Deezer and MusicBrainz as cover-art fallbacks, plus a spelling check when a title is one slip off.
 - **Import & export** — a whole singer profile, your venues, or songs pulled from a public Spotify or YouTube Music playlist.
 - **Everything is optional** — every extra behaviour has a switch in [Settings](Settings-Reference), and every default reproduces how the app already behaved.
 

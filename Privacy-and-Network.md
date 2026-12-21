@@ -8,7 +8,7 @@ KHost Cue is local/offline-only today: there's no KHost Cue account, no login, a
 |---|---|
 | No account, no login | Confirmed. Switching who's singing (see [Singers](Singers)) is a local, PIN-less profile picker on the device — not an account of any kind. |
 | No analytics, no crash reporting, no telemetry | Confirmed. The app includes no analytics, crash-reporting, or telemetry component of any kind — nothing on this device reports usage or errors anywhere. |
-| No server run by this app | Confirmed. Every outside connection below goes to a third-party service (iTunes, Deezer, LRCLIB, Spotify, YouTube Music, GitHub) — none of them operated by KHost Cue. |
+| No server run by this app | Confirmed. Every outside connection below goes to a third-party service (iTunes, Deezer, MusicBrainz, the Cover Art Archive, LRCLIB, Spotify, YouTube Music, GitHub) — none of them operated by KHost Cue. |
 | Every outside request is keyless | Confirmed. Nothing below requires or sends an account, API key, or access token — see the table for exactly what each one does send. |
 
 ## Outside services the app can contact
@@ -17,10 +17,11 @@ KHost Cue is local/offline-only today: there's no KHost Cue account, no login, a
 |---|---|---|---|
 | iTunes (Apple's public song-search service) | Adding or opening a song, or reviewing an import, while auto-fill is on | The song's title and artist as free text, plus your chosen catalogue region | **Enable Auto-fill Year & Genre**; the cover-art half of the same lookup is separately gated by **Show album art on song cards** |
 | Deezer, cover-art fallback | iTunes had no cover for a song | The song's title and artist | **Show album art on song cards** |
+| MusicBrainz and the Cover Art Archive, second cover-art fallback | Neither iTunes nor Deezer had a cover for a song, or Deezer couldn't be reached | The song's title and artist (to MusicBrainz); the matching album's ID (to the Cover Art Archive) | **Show album art on song cards** |
 | Deezer, song search | You type a title (2+ letters) on the Add-a-song sheet; sent about 0.3 s after you stop typing | What you've typed in the title and artist fields | **Enable Song Search** |
 | iTunes, song search fallback | Same moment as above, but only when Deezer can't be reached (or didn't answer within 3 seconds); after such a failure, iTunes is used directly for the next 10 minutes | What you've typed in the title and artist fields, plus your chosen catalogue region | **Enable Song Search** |
 | Deezer, spelling fallback | iTunes found neither a match nor a "did you mean" for a song | The song's title and artist | **Enable Song Spelling Assistant** |
-| Cover-image download | A song has a cover image found by either search above | Nothing but the image request itself | **Show album art on song cards** |
+| Cover-image download | A song has a cover image found by any of the searches above | Nothing but the image request itself | **Show album art on song cards** |
 | LRCLIB (lyrics lookup) | Tapping **View Lyrics** on a song not already saved in the on-device lyrics cache | The song's title and artist | **Enable "Lyrics" Button** |
 | Spotify | Import & Export → pasting a Spotify playlist link | The playlist's ID, taken from the link you paste | Only reachable from Import & Export — leaving it alone is the same as switching it off |
 | YouTube Music | Import & Export → pasting a YouTube Music playlist link | The playlist's ID, taken from the link you paste | Only reachable from Import & Export — leaving it alone is the same as switching it off |
@@ -29,7 +30,7 @@ KHost Cue is local/offline-only today: there's no KHost Cue account, no login, a
 
 A few things worth calling out:
 
-- The iTunes/Deezer/LRCLIB lookups always carry the song's **title and artist as you typed them** (or as auto-filled) — never a device ID, account, or singer name.
+- The iTunes/Deezer/MusicBrainz/LRCLIB lookups always carry the song's **title and artist as you typed them** (or as auto-filled) — never a device ID, account, or singer name.
 - The Spotify/YouTube Music import sends **only the playlist ID** parsed from the link you paste — it never reads or sends anything from your own My Songs list.
 - The GitHub release check sends **no identifying information at all**, not even your currently-installed version — the comparison happens on the device after the response comes back.
 - The quick-link buttons (YouTube/Spotify/KaraFun) hand the search off to your phone's browser or the matching app to open — the app itself never fetches those pages.
@@ -44,7 +45,7 @@ Everything below stays in the app's local storage on your phone and is never sen
 - **Singers** — names, colors, glyphs, and who's currently active.
 - **Venues** — names, glyphs, KaraFun IDs, notes, and any saved location (only ever read locally, to work out which venue is nearest — see [Venues](Venues)).
 - **Settings** — every toggle on the [Settings reference](Settings-Reference) page.
-- **Lyrics and album-art caches** — local copies of what LRCLIB/iTunes/Deezer returned.
+- **Lyrics and album-art caches** — local copies of what LRCLIB/iTunes/Deezer/the Cover Art Archive returned.
 - **Your location** — read (only when auto-detect is on) to work out which saved venue is nearest; it's never sent anywhere by this app.
 
 **QR codes are drawn on the device.** Showing a venue's songbook QR code (Venues → **Show QR Code**) contacts nothing — the code is generated on your phone from the venue's KaraFun link. No image is uploaded, and no QR-generating web service is involved. It works with the phone in airplane mode; only the person who *scans* it needs a connection, to open KaraFun.
@@ -77,7 +78,7 @@ Every online feature sits behind its own Settings toggle. With all of the follow
 | Setting (section) | Stops |
 |---|---|
 | Enable Auto-fill Year & Genre (My Songs) | The iTunes lookups |
-| Show album art on song cards (My Songs) | The iTunes/Deezer cover-art lookups and downloads |
+| Show album art on song cards (My Songs) | The iTunes/Deezer/MusicBrainz cover-art lookups and downloads |
 | Enable Song Spelling Assistant (My Songs) | The Deezer spelling-suggestion fallback |
 | Enable Song Search (My Songs) | The Deezer search-as-you-type on the Add-a-song sheet, and its iTunes fallback |
 | Enable "Lyrics" Button (Song Details) | The LRCLIB lookups (anything already cached still opens with no network) |
@@ -94,7 +95,7 @@ A version of the app built for development can write local diagnostic logs (whic
 ## See also
 
 - [Settings reference](Settings-Reference) — every toggle named above, in full
-- [Metadata & album art](Metadata-and-Album-Art) — the iTunes/Deezer lookups in detail
+- [Metadata & album art](Metadata-and-Album-Art) — the iTunes/Deezer/MusicBrainz lookups in detail
 - [Lyrics & quick links](Lyrics-and-Quick-Links) — LRCLIB and the YouTube/Spotify/KaraFun buttons
 - [Venues](Venues) — location auto-detect, the KaraFun QR scan flow, and sharing a venue's songbook as a QR code
 - [Import & export](Import-and-Export) — the Spotify/YouTube Music playlist import, and exporting/importing your own data

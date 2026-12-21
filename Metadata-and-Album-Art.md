@@ -20,7 +20,7 @@ Once a lookup for a song finishes — whether it found something or not — that
 
 ## Cover art
 
-Cover art comes from the same online search that fills in genre and year — when a match is found, its cover image is used. When it has no cover for the song (this is common for less mainstream releases), the app tries a second, independent art source as a fallback. **That second source supplies art only** — it doesn't have reliable release-year data, so year and genre always come from the first source, never the fallback, even when the fallback did supply the cover.
+Cover art comes from the same online search that fills in genre and year — when a match is found, its cover image is used. When it has no cover for the song (this is common for less mainstream releases), the app tries two more art sources in turn (Deezer, then MusicBrainz with its Cover Art Archive). **Those extra sources supply art only** — it doesn't have reliable release-year data, so year and genre always come from the first source, never the fallback, even when the fallback did supply the cover.
 
 - Gated on Settings → My Songs → **Show album art on song cards** (*"Use each song's cover as its card background. Covers are cached on this device."*) — turning it off stops all cover lookups and downloads and clears art from every card.
 - Covers are fetched only for songs actually visible on screen as you scroll — not your whole list at once — so opening the app doesn't kick off hundreds of downloads.
@@ -45,7 +45,7 @@ Every lookup on this page is a plain, anonymous request — no account, sign-in,
 | To stop | Turn off |
 |---|---|
 | Genre/year lookups and the primary cover source | Enable Auto-fill Year & Genre |
-| All cover lookups and downloads (both sources) | Show album art on song cards |
+| All cover lookups and downloads (every source) | Show album art on song cards |
 | The ⚠ "did you mean" hint | Enable Song Spelling Assistant |
 
 See [Privacy & network](Privacy-and-Network) for the full list of every outside service the app can contact, and [Settings reference](Settings-Reference) for every toggle in one place.

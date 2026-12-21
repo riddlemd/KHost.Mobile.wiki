@@ -52,7 +52,7 @@ When you use a feature that looks something up online, the app contacts a third-
 
 | What you do | What is sent, and to whom |
 |---|---|
-| Add or open a song with auto-fill or album art on | The song's **title and artist** as free text, to Apple's iTunes search, and to Deezer if iTunes has no cover or no suggestion |
+| Add or open a song with auto-fill or album art on | The song's **title and artist** as free text, to Apple's iTunes search, and to Deezer if iTunes has no cover or no suggestion. If neither has a cover (or Deezer can't be reached), also to MusicBrainz, and the matching album's ID to the Cover Art Archive |
 | Type a song title on the Add-a-song form with song search on | What you've typed in the **title and artist** fields, as you type, to Deezer's search, or to Apple's iTunes search when Deezer can't be reached |
 | Tap the lyrics button on a song | The song's **title and artist**, to LRCLIB |
 | Paste a playlist link in Import & Export | Only the **playlist ID** from the link you pasted, to Spotify or YouTube Music. Your own song list is never sent |
