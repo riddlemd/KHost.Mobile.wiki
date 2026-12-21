@@ -14,7 +14,7 @@ Every toggle and dial in **Settings** (⋮ menu → Settings), grouped into the 
 | Setting | Default | What it does |
 |---|---|---|
 | Enable Auto-fill Year & Genre | On | Attempt to lookup year and genre when you add, open, or import songs. See [Metadata & album art](Metadata-and-Album-Art). |
-| Enable Song Search | On | Suggest songs as you type a title when adding one: your own songs first, then results from Deezer. Tap one to fill in the form. Off makes it the plain form. See [My Songs](My-Songs#adding-a-song). |
+| Enable Song Search | On | Suggest songs as you type a title when adding one: your own songs first, then results from Deezer (or iTunes when Deezer isn't answering). Tap one to fill in the form. Off makes it the plain form. See [My Songs](My-Songs#adding-a-song). |
 | Enable "Surprise me" Button | On | Tap the 🎲 on My Songs to pick a song at random. See [Surprise me](Surprise-Me). |
 | ↳ Skip songs I've sung today | On | (Shown only when Surprise me is on.) If that rules out everything, it picks from the whole list anyway. |
 | ↳ Favour songs I sing well | On | (Shown only when Surprise me is on.) No helper text in the app; weights the draw toward songs you rate well. |

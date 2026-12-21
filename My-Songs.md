@@ -33,11 +33,11 @@ Tap the **＋** button (its accessible label is "Add a song you'd like to sing")
 With **Settings → My Songs → Enable Song Search** on (the default), typing two or more letters of a title opens a list of suggestions right under the field. You don't need the exact name: half a title, a missing apostrophe or a typo still finds it ("dont stop belie" finds Journey).
 
 - **In My Songs** comes first: songs you already have that match. Tapping one **opens that song** instead of adding a duplicate. This part works offline.
-- **Online** results come from Deezer, up to six, each with its cover. Versions of one song (remasters, live takes, re-recordings) are folded into one row with a **+N** badge, and covers and karaoke/tribute releases are left out. An online result you already have says **In My Songs ›** and opens yours.
+- **Online** results come from Deezer, up to six, each with its cover. If Deezer isn't answering, iTunes fills in with the same kind of list, and the line under the results names whichever one answered. Versions of one song (remasters, live takes, re-recordings) are folded into one row with a **+N** badge, and covers and karaoke/tribute releases are left out. An online result you already have says **In My Songs ›** and opens yours.
 - Typing in **Artist** narrows the same list.
 - **Tapping an online result fills in the form**: title, artist and cover at once, then genre and year from the usual lookup a moment later (if auto-fill is on). Each filled field is marked **✨ from search**, and a card at the top shows what you picked. **Undo** on that card puts back what you'd typed. Everything stays editable, and changing the title or artist afterwards drops the pick (its cover won't follow you to a different song).
 - A song added from a pick isn't looked up again in the background, because the lookup already happened.
-- Offline, or if Deezer can't be reached, the list says so and the form works exactly as before.
+- Offline, or if neither Deezer nor iTunes can be reached, the list says so and the form works exactly as before.
 
 If the title and artist you typed already match a song you have, a warning appears ("You already have … in your list") and the button becomes **"Add anyway"** — tap it again to add a duplicate on purpose.
 

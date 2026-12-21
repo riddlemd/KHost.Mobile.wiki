@@ -18,6 +18,7 @@ KHost Cue is local/offline-only today: there's no KHost Cue account, no login, a
 | iTunes (Apple's public song-search service) | Adding or opening a song, or reviewing an import, while auto-fill is on | The song's title and artist as free text, plus your chosen catalogue region | **Enable Auto-fill Year & Genre**; the cover-art half of the same lookup is separately gated by **Show album art on song cards** |
 | Deezer, cover-art fallback | iTunes had no cover for a song | The song's title and artist | **Show album art on song cards** |
 | Deezer, song search | You type a title (2+ letters) on the Add-a-song sheet; sent about 0.3 s after you stop typing | What you've typed in the title and artist fields | **Enable Song Search** |
+| iTunes, song search fallback | Same moment as above, but only when Deezer can't be reached (or didn't answer within 3 seconds); after such a failure, iTunes is used directly for the next 10 minutes | What you've typed in the title and artist fields, plus your chosen catalogue region | **Enable Song Search** |
 | Deezer, spelling fallback | iTunes found neither a match nor a "did you mean" for a song | The song's title and artist | **Enable Song Spelling Assistant** |
 | Cover-image download | A song has a cover image found by either search above | Nothing but the image request itself | **Show album art on song cards** |
 | LRCLIB (lyrics lookup) | Tapping **View Lyrics** on a song not already saved in the on-device lyrics cache | The song's title and artist | **Enable "Lyrics" Button** |
@@ -78,7 +79,7 @@ Every online feature sits behind its own Settings toggle. With all of the follow
 | Enable Auto-fill Year & Genre (My Songs) | The iTunes lookups |
 | Show album art on song cards (My Songs) | The iTunes/Deezer cover-art lookups and downloads |
 | Enable Song Spelling Assistant (My Songs) | The Deezer spelling-suggestion fallback |
-| Enable Song Search (My Songs) | The Deezer search-as-you-type on the Add-a-song sheet |
+| Enable Song Search (My Songs) | The Deezer search-as-you-type on the Add-a-song sheet, and its iTunes fallback |
 | Enable "Lyrics" Button (Song Details) | The LRCLIB lookups (anything already cached still opens with no network) |
 | Enable Venue Auto-detect (Venues) | Reading your location |
 | Enable Update Notifications (App) | The GitHub release check |
